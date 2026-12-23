@@ -1,0 +1,37 @@
+# Gradle & Android build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/captures/
+android/local.properties
+android/.idea/
+*.iml
+*.hprof
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Signing secrets & keystores (NEVER commit)
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# Fetched on-device DevTools assets (populated during build/CI by fetch-devtools-assets.sh)
+android/app/src/main/assets/devtools/
+.devtools-cache/
+
+# Node / temporary / OS files
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+SHA256SUMS.txt
+
+# Keep local agent rule files out of public repository
+AGENTS.md
+GEMINI.md

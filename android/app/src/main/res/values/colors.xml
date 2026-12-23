@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="shri_saffron">#FF8F00</color>
+    <color name="shri_vermilion">#D84315</color>
+    <color name="shri_magenta">#880E4F</color>
+    <color name="shri_gold">#FFD54F</color>
+    <color name="shri_cream">#FFF8E1</color>
+    <color name="shri_surface_dark">#141110</color>
+    <color name="shri_surface_light">#FFFBF7</color>
+</resources>

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">श्री अन्वेषक अग्नि</string>
+    <string name="brand_initiative">श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम</string>
+    <string name="source_code_label">स्रोत कोड (GNU AGPLv3)</string>
+    <string name="engine_badge">मोज़िला गेकोव्यू द्वारा संचालित</string>
+
+    <string name="search_or_enter_url">खोजें या वेब पता दर्ज करें</string>
+    <string name="new_tab">नया टैब</string>
+    <string name="close_tab">टैब बंद करें</string>
+    <string name="close_all_tabs">सभी टैब बंद करें</string>
+    <string name="tabs">टैब</string>
+    <string name="back">पीछे</string>
+    <string name="forward">आगे</string>
+    <string name="reload">पुनः लोड करें</string>
+    <string name="stop">रोकें</string>
+    <string name="home">होम</string>
+    <string name="more_options">अधिक विकल्प</string>
+
+    <string name="desktop_mode">डेस्कटॉप साइट</string>
+    <string name="mobile_mode">मोबाइल साइट</string>
+    <string name="find_in_page">पृष्ठ में खोजें</string>
+    <string name="find_placeholder">पृष्ठ पर पाठ खोजें…</string>
+    <string name="find_next">अगला परिणाम</string>
+    <string name="find_prev">पिछला परिणाम</string>
+    <string name="reader_mode">पठन मोड</string>
+    <string name="grayscale_mode">उच्च-कंट्रास्ट ग्रेस्केल</string>
+    <string name="zoom_controls">पृष्ठ ज़ूम</string>
+    <string name="zoom_in">ज़ूम बढ़ाएँ</string>
+    <string name="zoom_out">ज़ूम घटाएँ</string>
+    <string name="zoom_reset">ज़ूम रीसेट करें</string>
+
+    <string name="extensions">एक्सटेंशन (.xpi)</string>
+    <string name="install_from_amo">AMO / .xpi URL से इंस्टॉल करें</string>
+    <string name="install_local_xpi">स्थानीय .xpi फ़ाइल इंस्टॉल करें</string>
+    <string name="extension_url_hint">https://addons.mozilla.org/… या .xpi URL</string>
+    <string name="install">इंस्टॉल करें</string>
+    <string name="cancel">रद्द करें</string>
+    <string name="allow">अनुमति दें</string>
+    <string name="deny">अस्वीकार करें</string>
+    <string name="remove">हटाएँ</string>
+    <string name="enable">सक्षम करें</string>
+    <string name="disable">अक्षम करें</string>
+    <string name="open_popup">पॉपअप खोलें</string>
+    <string name="open_options">विकल्प</string>
+    <string name="permissions_audit_title">एक्सटेंशन अनुमतियों की समीक्षा करें</string>
+    <string name="permissions_audit_subtitle">इस ऐड-ऑन को इंस्टॉल करने से पहले माँगी गई अनुमतियों की जाँच करें।</string>
+    <string name="no_extensions_installed">अभी कोई फ़ायरफ़ॉक्स एक्सटेंशन इंस्टॉल नहीं है। uBlock Origin, NoScript, Dark Reader या कोई भी .xpi पैकेज इंस्टॉल करें।</string>
+    <string name="built_in_agent">अंतर्निहित डेवटूल्स एजेंट</string>
+    <string name="extension_installed_toast">एक्सटेंशन इंस्टॉल हो गया</string>
+    <string name="extension_removed_toast">एक्सटेंशन हटा दिया गया</string>
+
+    <string name="devtools">डेवलपर टूल्स</string>
+    <string name="devtools_open">डेवटूल्स खोलें</string>
+    <string name="devtools_close">डेवटूल्स बंद करें</string>
+    <string name="devtools_dock_bottom">नीचे डॉक करें</string>
+    <string name="devtools_dock_side">बगल में डॉक करें</string>
+    <string name="devtools_back_to_page">पृष्ठ पर वापस जाएँ</string>
+    <string name="devtools_remote_debug">फ़ायरफ़ॉक्स रिमोट डिबगिंग (USB/Wi-Fi)</string>
+    <string name="devtools_remote_debug_desc">डेस्कटॉप फ़ायरफ़ॉक्स निरीक्षण के लिए गेकोव्यू रिमोट डिबगिंग सक्षम करें।</string>
+    <string name="devtools_bridge_status">स्थानीय CDP ब्रिज</string>
+    <string name="devtools_assets_missing">इस बिल्ड में बंडल किए गए Chrome DevTools Frontend एसेट्स उपलब्ध नहीं हैं। अंतर्निहित एजेंट और फ़ायरफ़ॉक्स रिमोट डिबगिंग सक्रिय हैं।</string>
+
+    <string name="session_purge">सत्र शुद्धि (Session Purge)</string>
+    <string name="session_purge_desc">सभी टैब बंद करें और कुकीज़, कैश, इतिहास, DOM स्टोरेज व IndexedDB साफ़ करें।</string>
+    <string name="session_purge_done">सभी टैब और ब्राउज़िंग डेटा साफ़ कर दिया गया</string>
+    <string name="session_purge_confirm">क्या अभी सब कुछ साफ़ करें?</string>
+
+    <string name="bookmarks">बुकमार्क</string>
+    <string name="bookmark_page">इस पृष्ठ को बुकमार्क करें</string>
+    <string name="bookmark_added">बुकमार्क सहेजा गया</string>
+    <string name="bookmark_removed">बुकमार्क हटाया गया</string>
+    <string name="export_bookmarks">JSON निर्यात करें</string>
+    <string name="import_bookmarks">JSON आयात करें</string>
+    <string name="no_bookmarks">अभी कोई बुकमार्क सहेजा नहीं गया है।</string>
+
+    <string name="downloads">डाउनलोड</string>
+    <string name="no_downloads">अभी कोई डाउनलोड नहीं है।</string>
+    <string name="download_started">डाउनलोड प्रारंभ हुआ</string>
+    <string name="open_file">खोलें</string>
+
+    <string name="settings">सेटिंग्स</string>
+    <string name="privacy_section">गोपनीयता एवं सुरक्षा</string>
+    <string name="appearance_section">रूप-रंग एवं भाषा</string>
+    <string name="search_section">खोज एवं नेविगेशन</string>
+    <string name="updates_section">अपडेट एवं परिचय</string>
+
+    <string name="tracking_protection">उन्नत ट्रैकिंग सुरक्षा</string>
+    <string name="etp_strict">कठोर (Strict)</string>
+    <string name="etp_standard">मानक</string>
+    <string name="etp_off">बंद</string>
+    <string name="https_only">केवल-HTTPS मोड</string>
+    <string name="doh_mode">DNS-over-HTTPS (DoH)</string>
+    <string name="doh_off">बंद (सिस्टम DNS)</string>
+    <string name="doh_increased">वर्धित (सिस्टम फ़ॉलबैक सहित)</string>
+    <string name="doh_max">अधिकतम सुरक्षा (कठोर DoH)</string>
+    <string name="doh_uri_hint">कस्टम DoH URI (जैसे https://dns.quad9.net/dns-query)</string>
+    <string name="webrtc_hardening">WebRTC IP रिसाव सुरक्षा</string>
+    <string name="global_desktop_default">डिफ़ॉल्ट रूप से डेस्कटॉप साइट</string>
+
+    <string name="search_engine">खोज इंजन</string>
+    <string name="custom_search_hint">कस्टम खोज URL (क्वेरी के लिए %s का प्रयोग करें)</string>
+    <string name="theme_mode">थीम</string>
+    <string name="theme_system">सिस्टम</string>
+    <string name="theme_light">प्रकाश (Light)</string>
+    <string name="theme_dark">अंधकार (Dark)</string>
+    <string name="language">भाषा</string>
+
+    <string name="check_updates">अपडेट जाँचें</string>
+    <string name="checking_updates">गिटहब रिलीज़ की जाँच हो रही है…</string>
+    <string name="up_to_date">आप नवीनतम संस्करण का उपयोग कर रहे हैं</string>
+    <string name="update_available">नया अपडेट उपलब्ध है</string>
+    <string name="download_and_verify">डाउनलोड करें और SHA-256 सत्यापित करें</string>
+    <string name="update_error">गिटहब रिलीज़ से संपर्क नहीं हो सका</string>
+    <string name="sha_verified">SHA-256 सत्यापित! इंस्टॉल के लिए तैयार।</string>
+    <string name="sha_mismatch">SHA-256 सत्यापन विफल। फ़ाइल हटा दी गई।</string>
+
+    <string name="permission_request_title">साइट अनुमति अनुरोध</string>
+    <string name="permission_camera">कैमरा</string>
+    <string name="permission_microphone">माइक्रोफ़ोन</string>
+    <string name="permission_location">स्थान (लोकेशन)</string>
+    <string name="permission_notifications">सूचनाएँ</string>
+    <string name="permission_clipboard">क्लिपबोर्ड</string>
+    <string name="permission_autoplay">मीडिया ऑटोप्ले</string>
+    <string name="permission_generic">सुरक्षित डिवाइस पहुँच</string>
+
+    <string name="quick_links">त्वरित लिंक</string>
+    <string name="new_tab_subtitle">फ़ायरफ़ॉक्स .xpi ऐड-ऑन और ऑन-डिवाइस डेवटूल्स युक्त गोपनीयता-सशक्त गेकोव्यू ब्राउज़र</string>
+    <string name="share_url">साझा करें</string>
+    <string name="copy_url">URL कॉपी करें</string>
+    <string name="copied_toast">क्लिपबोर्ड पर कॉपी हो गया</string>
+    <string name="close">बंद करें</string>
+    <string name="save">सहेजें</string>
+    <string name="delete">हटाएँ</string>
+    <string name="search">खोजें</string>
+    <string name="version_label">संस्करण</string>
+    <string name="geckoview_label">गेकोव्यू इंजन</string>
+    <string name="package_id_label">पैकेज आईडी</string>
+</resources>

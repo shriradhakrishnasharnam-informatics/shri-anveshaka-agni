@@ -1,0 +1,8 @@
+{
+  "id": "in.shriradhakrishnasharnam.anveshaka.agni",
+  "url": "https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni",
+  "author": "Shriradhakrishnasharnam-Informatics",
+  "name": "Shri Anveshaka Agni",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"dontSortReleasesList\":false,\"useLatestAssetDateAsReleaseDate\":false,\"trackOnly\":false,\"versionExtractionRegEx\":\"\",\"matchGroupToUse\":\"\",\"versionDetection\":true,\"releaseDateAsVersion\":false,\"useVersionCodeAsOSVersion\":false,\"apkFilterRegEx\":\"arm64-v8a\\\\.apk$\",\"invertAPKFilter\":false,\"autoApkFilterByArch\":true,\"appName\":\"Shri Anveshaka Agni\",\"shizukuPretendToBeGooglePlay\":false,\"exemptFromBackgroundUpdates\":false,\"skipUpdateNotifications\":false,\"about\":\"Privacy-hardened Mozilla GeckoView browser with native Firefox .xpi WebExtension support and on-device DevTools (GNU AGPLv3).\"}"
+}

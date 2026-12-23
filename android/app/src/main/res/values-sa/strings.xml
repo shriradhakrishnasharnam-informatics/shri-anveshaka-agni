@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">श्री अन्वेषकः अग्निः</string>
+    <string name="brand_initiative">श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः</string>
+    <string name="source_code_label">स्रोतसंकेतः (GNU AGPLv3)</string>
+    <string name="engine_badge">मोज़िला गेकोव्यू इत्यनेन सञ्चालितः</string>
+
+    <string name="search_or_enter_url">अन्विष्यतां वा जालपत्तनसंकेतः दीयताम्</string>
+    <string name="new_tab">नूतनः पटः</string>
+    <string name="close_tab">पटं पिदधातु</string>
+    <string name="close_all_tabs">सर्वान् पटान् पिदधातु</string>
+    <string name="tabs">पटाः</string>
+    <string name="back">पृष्ठतः</string>
+    <string name="forward">अग्रतः</string>
+    <string name="reload">पुनर्लोड् करोतु</string>
+    <string name="stop">निवारयतु</string>
+    <string name="home">गृहम्</string>
+    <string name="more_options">अधिकविकल्पाः</string>
+
+    <string name="desktop_mode">डेस्कटॉप्-पृष्ठम्</string>
+    <string name="mobile_mode">मोबाइल्-पृष्ठम्</string>
+    <string name="find_in_page">पृष्ठे अन्विष्यताम्</string>
+    <string name="find_placeholder">पृष्ठे पाठम् अन्विष्यताम्…</string>
+    <string name="find_next">अग्रिमः परिणामः</string>
+    <string name="find_prev">पूर्वपरिणामः</string>
+    <string name="reader_mode">पठनप्रकारः</string>
+    <string name="grayscale_mode">उच्च-वैषम्य-धूसरवर्णः</string>
+    <string name="zoom_controls">पृष्ठ-विवर्धनम्</string>
+    <string name="zoom_in">वर्धयतु</string>
+    <string name="zoom_out">न्यूनीकरोतु</string>
+    <string name="zoom_reset">पुनःस्थापयतु</string>
+
+    <string name="extensions">विस्ताराः (.xpi)</string>
+    <string name="install_from_amo">AMO / .xpi संकेतात् संस्थापयतु</string>
+    <string name="install_local_xpi">स्थानीय-संञ्चिका (.xpi) संस्थापयतु</string>
+    <string name="extension_url_hint">https://addons.mozilla.org/… अथवा .xpi संकेतः</string>
+    <string name="install">संस्थापयतु</string>
+    <string name="cancel">निरस्यताम्</string>
+    <string name="allow">अनुमन्यते</string>
+    <string name="deny">निवार्यते</string>
+    <string name="remove">निष्कासयतु</string>
+    <string name="enable">सक्रियं करोतु</string>
+    <string name="disable">निष्क्रियं करोतु</string>
+    <string name="open_popup">पॉपअप उद्घाटयतु</string>
+    <string name="open_options">विकल्पाः</string>
+    <string name="permissions_audit_title">विस्तारानुमतीनां परीक्षणम्</string>
+    <string name="permissions_audit_subtitle">अस्य विस्तारस्य संस्थापनात् पूर्वं अपेक्षिताः अनुमतीः परीक्षताम्।</string>
+    <string name="no_extensions_installed">अद्यापि कोऽपि फ़ायरफ़ॉक्स-विस्तारः न संस्थापितः। uBlock Origin, NoScript, Dark Reader वा अन्यं .xpi संकुलं संस्थापयतु।</string>
+    <string name="built_in_agent">अन्तर्निहितः डेवटूल्स्-सहायकः</string>
+    <string name="extension_installed_toast">विस्तारः संस्थापितः</string>
+    <string name="extension_removed_toast">विस्तारः निष्कासितः</string>
+
+    <string name="devtools">विकासक-उपकरणानि</string>
+    <string name="devtools_open">डेवटूल्स् उद्घाटयतु</string>
+    <string name="devtools_close">डेवटूल्स् पिदधातु</string>
+    <string name="devtools_dock_bottom">अधः योजयतु</string>
+    <string name="devtools_dock_side">पार्श्वे योजयतु</string>
+    <string name="devtools_back_to_page">पृष्ठं प्रति प्रत्यागच्छतु</string>
+    <string name="devtools_remote_debug">फ़ायरफ़ॉक्स-दूरस्थ-दोषनिवारणम् (USB/Wi-Fi)</string>
+    <string name="devtools_remote_debug_desc">डेस्कटॉप्-फ़ायरफ़ॉक्स-निरीक्षणाय गेकोव्यू-दूरस्थ-दोषनिवारणं सक्रियं करोतु।</string>
+    <string name="devtools_bridge_status">स्थानीयः CDP सेतुः</string>
+    <string name="devtools_assets_missing">अस्मिन् निर्माणे Chrome DevTools Frontend संचयः न लभ्यते। अन्तर्निहितः सहायकः तथा दूरस्थ-दोषनिवारणं सक्रियम् अस्ति।</string>
+
+    <string name="session_purge">सत्रशुद्धिः (Session Purge)</string>
+    <string name="session_purge_desc">सर्वान् पटान् पिदधातु तथा कुकीज्, कैश, इतिवृत्तं, DOM संचयं, IndexedDB च मार्जयतु।</string>
+    <string name="session_purge_done">सर्वे पटाः अन्वेषणदत्तांशश्च मार्जिताः</string>
+    <string name="session_purge_confirm">किम् अधुना सर्वं मार्जनीयम्?</string>
+
+    <string name="bookmarks">पृष्ठचिह्नानि</string>
+    <string name="bookmark_page">एतत् पृष्ठं चिह्नितं करोतु</string>
+    <string name="bookmark_added">पृष्ठचिह्नं संरक्षितम्</string>
+    <string name="bookmark_removed">पृष्ठचिह्नं निष्कासितम्</string>
+    <string name="export_bookmarks">JSON निर्यातं करोतु</string>
+    <string name="import_bookmarks">JSON आयातं करोतु</string>
+    <string name="no_bookmarks">अद्यापि कान्यपि पृष्ठचिह्नानि न संरक्षितानि।</string>
+
+    <string name="downloads">अवतरणानि</string>
+    <string name="no_downloads">अद्यापि किमपि अवतरणं नास्ति।</string>
+    <string name="download_started">अवतरणं प्रारब्धम्</string>
+    <string name="open_file">उद्घाटयतु</string>
+
+    <string name="settings">विन्यासः</string>
+    <string name="privacy_section">गोपनीयता सुरक्षा च</string>
+    <string name="appearance_section">स्वरूपं भाषा च</string>
+    <string name="search_section">अन्वेषणं मार्गनिर्देशनम् च</string>
+    <string name="updates_section">अद्यतनानि परिचयश्च</string>
+
+    <string name="tracking_protection">उन्नतानुसरणसुरक्षा</string>
+    <string name="etp_strict">कठोरा (Strict)</string>
+    <string name="etp_standard">मानकी</string>
+    <string name="etp_off">निष्क्रिया</string>
+    <string name="https_only">केवल-HTTPS प्रणाली</string>
+    <string name="doh_mode">DNS-over-HTTPS (DoH)</string>
+    <string name="doh_off">निष्क्रियम् (प्रणाली DNS)</string>
+    <string name="doh_increased">वर्धितम् (प्रणाली-आश्रयसहितम्)</string>
+    <string name="doh_max">परमा सुरक्षा (कठोरं DoH)</string>
+    <string name="doh_uri_hint">ऐच्छिकं DoH URI (यथा https://dns.quad9.net/dns-query)</string>
+    <string name="webrtc_hardening">WebRTC IP स्रावसुरक्षा</string>
+    <string name="global_desktop_default">मूलतः डेस्कटॉप्-पृष्ठम्</string>
+
+    <string name="search_engine">अन्वेषणयन्त्रम्</string>
+    <string name="custom_search_hint">ऐच्छिकः अन्वेषणसंकेतः (पृच्छायै %s प्रयुज्यताम्)</string>
+    <string name="theme_mode">वर्णयोजना</string>
+    <string name="theme_system">प्रणाली</string>
+    <string name="theme_light">प्रकाशः (Light)</string>
+    <string name="theme_dark">तमः (Dark)</string>
+    <string name="language">भाषा</string>
+
+    <string name="check_updates">अद्यतनानि परीक्षताम्</string>
+    <string name="checking_updates">गिटहब्-मुक्तीनां परीक्षणं प्रचलति…</string>
+    <string name="up_to_date">भवान् नवीनतमं संस्करणं प्रयुङ्क्ते</string>
+    <string name="update_available">नूतनम् अद्यतनं लभ्यते</string>
+    <string name="download_and_verify">अवतार्य SHA-256 सत्यापयतु</string>
+    <string name="update_error">गिटहब्-मुक्तिभिः सह सम्पर्कः न सिद्धः</string>
+    <string name="sha_verified">SHA-256 सत्यापितम्! संस्थापनाय सज्जम्।</string>
+    <string name="sha_mismatch">SHA-256 सत्यापनं विफलम्। सञ्चिका त्यक्ता।</string>
+
+    <string name="permission_request_title">जालपृष्ठानुमति-प्रार्थना</string>
+    <string name="permission_camera">चित्रग्राही (Camera)</string>
+    <string name="permission_microphone">ध्वनिग्राही (Mic)</string>
+    <string name="permission_location">स्थानम्</string>
+    <string name="permission_notifications">सूचनाः</string>
+    <string name="permission_clipboard">क्लिपबोर्डः</string>
+    <string name="permission_autoplay">माध्यम-स्वतःचलनम्</string>
+    <string name="permission_generic">सुरक्षित-यन्त्र-प्रवेशः</string>
+
+    <string name="quick_links">शीघ्रसंकेताः</string>
+    <string name="new_tab_subtitle">फ़ायरफ़ॉक्स .xpi विस्तारैः तथा यन्त्रस्थित-डेवटूल्स्-सहिता गोपनीयता-रक्षितः गेकोव्यू-अन्वेषकः</string>
+    <string name="share_url">संविभजताम्</string>
+    <string name="copy_url">संकेतं प्रतिलिखतु</string>
+    <string name="copied_toast">क्लिपबोर्डे प्रतिलिखितम्</string>
+    <string name="close">पिदधातु</string>
+    <string name="save">संरक्षतु</string>
+    <string name="delete">मार्जयतु</string>
+    <string name="search">अन्विष्यताम्</string>
+    <string name="version_label">संस्करणम्</string>
+    <string name="geckoview_label">गेकोव्यू-यन्त्रम्</string>
+    <string name="package_id_label">संकुल-अभिज्ञानम्</string>
+</resources>

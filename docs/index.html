@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<!--
+  Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
+  Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
+
+  SPDX-License-Identifier: AGPL-3.0-or-later
+  See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#D84315" />
+  <meta name="description" content="Shri Anveshaka Agni — Mozilla GeckoView browser companion PWA, Obtainium auto-update hub, and offline Firefox WebExtension toolkit." />
+  <title>Shri Anveshaka Agni | श्री अन्वेषक अग्नि | श्री अन्वेषकः अग्निः</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Serif+Devanagari:wght@600;700&display=swap" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <img src="./favicon.svg" alt="Shri" width="42" height="42" />
+        <div>
+          <div class="brand-title" data-i18n="appTitle">Shri Anveshaka Agni</div>
+          <div class="brand-sub"><span data-i18n="appSubtitle">GeckoView Companion &amp; Firefox Extension Toolkit</span> · <span id="localizedDate"></span></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="pill-group" role="group" aria-label="Language switcher">
+          <button type="button" data-lang-btn="hi">हिन्दी</button>
+          <button type="button" data-lang-btn="en" class="active">English</button>
+          <button type="button" data-lang-btn="sa">संस्कृतम्</button>
+        </div>
+        <button type="button" class="btn btn-sm" id="themeToggle" data-i18n="toggleDark">Dark</button>
+        <button type="button" class="btn btn-sm" id="grayToggle" data-i18n="toggleGray">Grayscale</button>
+        <button type="button" class="btn btn-sm" id="exportBackupBtn" data-i18n="btnExportBackup">Export Backup</button>
+        <label class="btn btn-sm" style="margin:0;cursor:pointer">
+          <span data-i18n="btnImportBackup">Import Backup</span>
+          <input type="file" id="importBackupInput" accept="application/json" class="sr-only" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <article class="card">
+        <div class="badge-row">
+          <span class="badge" data-i18n="heroBadgeEngine">Mozilla GeckoView</span>
+          <span class="badge" data-i18n="heroBadgeExt">Firefox Add-ons (.xpi)</span>
+          <span class="badge" data-i18n="heroBadgeDevTools">On-Device + Remote DevTools</span>
+          <span class="badge ok" data-i18n="heroBadgeLicense">GNU AGPLv3</span>
+        </div>
+        <h1 data-i18n="heroHeading">Privacy-Hardened Mozilla GeckoView Browser for Android &amp; 12-Inch Tablets</h1>
+        <p data-i18n="heroDesc">Install standard Firefox .xpi extensions (uBlock Origin, NoScript, Dark Reader), inspect pages with a desktop-grade on-device CDP DevTools bridge or Firefox Remote Debugging, and receive automated upstream GeckoView updates via GitHub Releases &amp; Obtainium.</p>
+        <p class="release-meta" data-i18n="heroNote">Installs side-by-side with Chromium-based Shri Anveshaka using package ID in.shriradhakrishnasharnam.anveshaka.agni.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni" rel="noopener" data-i18n="btnObtainium">Get Background Auto-Updates via Obtainium</a>
+          <a class="btn" href="./obtainium-shri-anveshaka-agni.json" download data-i18n="btnObtainiumJson">Obtainium JSON</a>
+          <a class="btn" href="https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka" rel="noopener" data-i18n="btnSibling">Chromium Sibling (Shri Anveshaka)</a>
+        </div>
+      </article>
+
+      <aside class="card">
+        <h2 data-i18n="releaseTitle">Latest Release Status</h2>
+        <p id="releaseStatus" class="release-meta" data-i18n="releaseLoading">Fetching latest release from GitHub API…</p>
+        <div class="cta-row">
+          <a class="btn btn-accent" id="latestApkBtn" href="https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni/releases/latest" rel="noopener" data-i18n="btnDownloadLatest">Download Latest APK</a>
+          <button type="button" class="btn btn-sm" id="refreshReleaseBtn" data-i18n="btnRefreshRelease">Refresh Status</button>
+        </div>
+        <div id="checksumsBox" class="mono-box" style="margin-top:12px" hidden></div>
+      </aside>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Developer Toolkit Tabs">
+      <button type="button" class="tab-btn active" data-tab="playground" data-i18n="tabPlayground">Playground</button>
+      <button type="button" class="tab-btn" data-tab="manifest" data-i18n="tabManifest">manifest.json Validator</button>
+      <button type="button" class="tab-btn" data-tab="url" data-i18n="tabUrl">URL Parser</button>
+      <button type="button" class="tab-btn" data-tab="jwt" data-i18n="tabJwt">Base64 / JWT</button>
+      <button type="button" class="tab-btn" data-tab="regex" data-i18n="tabRegex">Regex Tester</button>
+      <button type="button" class="tab-btn" data-tab="headers" data-i18n="tabHeaders">Security Headers</button>
+      <button type="button" class="tab-btn" data-tab="privacy" data-i18n="tabPrivacy">Privacy Self-Check</button>
+    </nav>
+
+    <!-- 1. Playground -->
+    <section class="card panel active" data-panel="playground">
+      <h2 data-i18n="pgTitle">Live HTML / CSS / JS Playground</h2>
+      <p class="release-meta" data-i18n="pgDesc">Sandboxed offline preview with captured console logs.</p>
+      <div class="grid-3">
+        <div>
+          <label for="pgHtml">HTML</label>
+          <textarea id="pgHtml">&lt;h3&gt;Namaste from Shri Anveshaka Agni&lt;/h3&gt;
+&lt;button id="btn"&gt;Test Console&lt;/button&gt;</textarea>
+        </div>
+        <div>
+          <label for="pgCss">CSS</label>
+          <textarea id="pgCss">body { font-family: system-ui, sans-serif; padding: 16px; background: #fff8f2; color: #1d1512; }
+button { background: #d84315; color: #fff8e1; border: 0; padding: 8px 14px; border-radius: 8px; cursor: pointer; }</textarea>
+        </div>
+        <div>
+          <label for="pgJs">JavaScript</label>
+          <textarea id="pgJs">console.log("GeckoView sandbox ready");
+document.getElementById("btn").onclick = () => console.info("Clicked at", new Date().toLocaleTimeString());</textarea>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button type="button" class="btn btn-accent" id="pgRunBtn" data-i18n="pgRun">Run Preview</button>
+        <button type="button" class="btn" id="pgSaveBtn" data-i18n="pgSave">Save Snippet</button>
+        <button type="button" class="btn" id="pgClearBtn" data-i18n="pgClearConsole">Clear Console</button>
+      </div>
+      <div class="grid-2" style="margin-top:14px">
+        <iframe id="pgPreview" class="preview-frame" sandbox="allow-scripts" title="Live Sandbox Preview"></iframe>
+        <div>
+          <label for="pgConsole" data-i18n="pgConsoleLabel">Captured Console</label>
+          <pre id="pgConsole" class="mono-box" style="min-height:200px;margin:0"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Firefox / GeckoView manifest.json Validator -->
+    <section class="card panel" data-panel="manifest">
+      <h2 data-i18n="mvTitle">Firefox / GeckoView manifest.json Validator</h2>
+      <p class="release-meta" data-i18n="mvDesc">Validates MV2/MV3 schema, browser_specific_settings.gecko &amp; gecko_android compatibility, and audits sensitive permissions.</p>
+      <div class="cta-row" style="margin-bottom:10px">
+        <button type="button" class="btn btn-accent" id="mvValidateBtn" data-i18n="mvValidate">Validate &amp; Audit</button>
+        <button type="button" class="btn" id="mvSaveBtn" data-i18n="mvSave">Save Manifest</button>
+        <button type="button" class="btn btn-sm" id="mvMv2Btn" data-i18n="mvLoadMv2">Load MV2 Sample</button>
+        <button type="button" class="btn btn-sm" id="mvMv3Btn" data-i18n="mvLoadMv3">Load MV3 Sample</button>
+      </div>
+      <textarea id="mvInput" style="min-height:210px">{
+  "manifest_version": 2,
+  "name": "Shri Anveshaka Agni DevTools Helper",
+  "version": "1.0.0",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "helper@shriradhakrishnasharnam.in",
+      "strict_min_version": "115.0"
+    },
+    "gecko_android": {
+      "strict_min_version": "120.0"
+    }
+  },
+  "permissions": ["tabs", "storage", "webRequest", "<all_urls>"],
+  "background": { "scripts": ["background.js"], "persistent": false }
+}</textarea>
+      <div id="mvOutput" style="margin-top:12px"></div>
+    </section>
+
+    <!-- 3. URL Parser -->
+    <section class="card panel" data-panel="url">
+      <h2 data-i18n="urlTitle">URL Parser &amp; Encoder / Decoder</h2>
+      <input type="url" id="urlInput" value="https://addons.mozilla.org/en-US/android/addon/ublock-origin/?utm_source=shri-agni#details" />
+      <div class="cta-row">
+        <button type="button" class="btn btn-accent" id="urlParseBtn" data-i18n="urlParse">Parse URL</button>
+        <button type="button" class="btn" id="urlEncodeBtn" data-i18n="urlEncode">Encode</button>
+        <button type="button" class="btn" id="urlDecodeBtn" data-i18n="urlDecode">Decode</button>
+      </div>
+      <pre id="urlOutput" class="mono-box" style="margin-top:12px"></pre>
+    </section>
+
+    <!-- 4. Base64 / JWT -->
+    <section class="card panel" data-panel="jwt">
+      <h2 data-i18n="jwtTitle">Base64 &amp; JWT Decoder (100% Local)</h2>
+      <p class="release-meta" data-i18n="jwtDesc">Decode Base64 strings or inspect JWT header, payload, and expiration entirely offline.</p>
+      <textarea id="jwtInput" placeholder="Paste Base64 string or JWT token…">eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzaHJpLWFnbmkiLCJuYW1lIjoiU2hyaSBBbnZlc2hha2EgQWduaSIsImVuZ2luZSI6IkdlY2tvVmlldyJ9.signature</textarea>
+      <div class="cta-row">
+        <button type="button" class="btn btn-accent" id="jwtDecodeBtn" data-i18n="jwtDecodeBtn">Decode JWT</button>
+        <button type="button" class="btn" id="b64EncBtn" data-i18n="b64EncodeBtn">Encode Base64</button>
+        <button type="button" class="btn" id="b64DecBtn" data-i18n="b64DecodeBtn">Decode Base64</button>
+      </div>
+      <pre id="jwtOutput" class="mono-box" style="margin-top:12px"></pre>
+    </section>
+
+    <!-- 5. Regex Tester -->
+    <section class="card panel" data-panel="regex">
+      <h2 data-i18n="rxTitle">Live Regular Expression Tester</h2>
+      <div class="grid-2">
+        <div>
+          <label for="rxPattern" data-i18n="rxPattern">Pattern</label>
+          <input type="text" id="rxPattern" value="\b\d+\.\d+\.\d{14}\b" />
+        </div>
+        <div>
+          <label for="rxFlags" data-i18n="rxFlags">Flags</label>
+          <input type="text" id="rxFlags" value="g" />
+        </div>
+      </div>
+      <label for="rxText" style="margin-top:10px" data-i18n="rxSample">Test Text</label>
+      <textarea id="rxText">Pinned GeckoView: 162.0.20261218144139 | Previous: 162.0.20261214154921</textarea>
+      <div style="margin-top:10px">
+        <strong data-i18n="rxMatches">Matches</strong>: <span id="rxList" class="release-meta"></span>
+        <div id="rxPreview" class="mono-box" style="margin-top:6px"></div>
+      </div>
+    </section>
+
+    <!-- 6. Security Headers -->
+    <section class="card panel" data-panel="headers">
+      <h2 data-i18n="hdrTitle">HTTP Security Headers Reference</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Header</th><th>Purpose</th><th>Recommended Example</th></tr></thead>
+          <tbody id="headersBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7. Privacy Self-Check -->
+    <section class="card panel" data-panel="privacy">
+      <h2 data-i18n="privTitle">Browser Privacy &amp; Fingerprint Self-Check</h2>
+      <p class="release-meta" data-i18n="privDesc">Runs locally in your browser with zero outbound requests.</p>
+      <button type="button" class="btn btn-accent" id="privRunBtn" data-i18n="privRun" style="margin-bottom:12px">Run Local Probe</button>
+      <div class="table-wrap">
+        <table><tbody id="privOutput"></tbody></table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <div class="footer-strong" data-i18n="footerInit">A Shriradhakrishnasharnam Informatics Initiative</div>
+    <div style="margin-top:6px">
+      <a href="https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni" rel="noopener" data-i18n="footerSource">Source Code (GNU AGPLv3)</a>
+      ·
+      <a href="https://shriradhakrishnasharnam-informatics.github.io/" rel="noopener" data-i18n="footerPortal">Official Portal</a>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./i18n.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

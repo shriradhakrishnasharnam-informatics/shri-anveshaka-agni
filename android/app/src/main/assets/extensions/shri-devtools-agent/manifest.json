@@ -1,0 +1,34 @@
+{
+  "manifest_version": 2,
+  "name": "Shri Anveshaka Agni DevTools Agent",
+  "version": "1.0.0",
+  "description": "Privileged built-in GeckoView CDP bridge agent for on-device Developer Tools, network inspection, cookie audit, and accessibility overlays.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "shri-devtools-agent@shriradhakrishnasharnam.in",
+      "strict_min_version": "115.0"
+    }
+  },
+  "permissions": [
+    "<all_urls>",
+    "webRequest",
+    "cookies",
+    "storage",
+    "tabs",
+    "geckoViewAddons",
+    "nativeMessaging",
+    "nativeMessagingFromContent"
+  ],
+  "background": {
+    "scripts": ["background.js"],
+    "persistent": true
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

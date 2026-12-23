@@ -1,0 +1,19 @@
+{
+  "name": "Shri Anveshaka Agni — Web Companion & Firefox Extension Toolkit",
+  "short_name": "Shri Agni",
+  "description": "Offline-first trilingual companion PWA for Shri Anveshaka Agni (Mozilla GeckoView browser with Firefox .xpi add-on support, on-device DevTools, and Obtainium auto-updates).",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFBF7",
+  "theme_color": "#D84315",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

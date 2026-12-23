@@ -1,0 +1,136 @@
+name: Auto-Update Mozilla GeckoView Stable
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: "Trigger APK build & release even if GeckoView version is unchanged"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check:
+    name: Check upstream GeckoView Stable
+    runs-on: ubuntu-24.04
+    outputs:
+      current_version: ${{ steps.gecko.outputs.current_version }}
+      latest_version: ${{ steps.gecko.outputs.latest_version }}
+      needs_update: ${{ steps.gecko.outputs.needs_update }}
+      update_type: ${{ steps.gecko.outputs.update_type }}
+      bumped_sha: ${{ steps.bump_patch.outputs.bumped_sha }}
+      should_build: ${{ steps.decide.outputs.should_build }}
+
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check Mozilla Maven metadata
+        id: gecko
+        run: bash android/scripts/check-geckoview.sh
+
+      - name: Apply patch/security update directly to main
+        id: bump_patch
+        if: ${{ steps.gecko.outputs.needs_update == 'true' && steps.gecko.outputs.update_type == 'patch' }}
+        run: |
+          bash android/scripts/check-geckoview.sh --apply
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/gradle/libs.versions.toml
+          git commit -m "chore(geckoview): bump to ${{ steps.gecko.outputs.latest_version }}"
+          git push origin main
+          echo "bumped_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update PR for major GeckoView milestone jump
+        if: ${{ steps.gecko.outputs.needs_update == 'true' && steps.gecko.outputs.update_type == 'major' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="auto-update/geckoview-${{ steps.gecko.outputs.latest_version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "${BRANCH}"
+          bash android/scripts/check-geckoview.sh --apply
+          git add android/gradle/libs.versions.toml
+          git commit -m "chore(geckoview): major bump to ${{ steps.gecko.outputs.latest_version }}"
+          git push -f origin "${BRANCH}"
+
+          gh label create "geckoview-update" --color "D84315" --description "Automated Mozilla GeckoView update" 2>/dev/null || true
+
+          EXISTING_PR="$(gh pr list --head "${BRANCH}" --state open --json number --jq '.[0].number')"
+          if [[ -z "${EXISTING_PR}" ]]; then
+            gh pr create \
+              --base main \
+              --head "${BRANCH}" \
+              --label "geckoview-update" \
+              --title "chore(geckoview): bump GeckoView to ${{ steps.gecko.outputs.latest_version }}" \
+              --body "Automated upstream Mozilla GeckoView **major milestone** update from \`${{ steps.gecko.outputs.current_version }}\` to \`${{ steps.gecko.outputs.latest_version }}\`.\n\nGradle compile verification runs automatically on this PR before merging and publishing a new GitHub Release."
+          else
+            echo "Existing PR #${EXISTING_PR} updated with latest milestone commit."
+          fi
+
+      - name: Decide whether to invoke android-build.yml
+        id: decide
+        run: |
+          if [[ "${{ steps.gecko.outputs.update_type }}" == "patch" && "${{ steps.gecko.outputs.needs_update }}" == "true" ]]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          elif [[ "${{ inputs.force_build }}" == "true" ]]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  verify_major_pr:
+    name: Verify major GeckoView milestone compile
+    needs: check
+    if: ${{ needs.check.outputs.needs_update == 'true' && needs.check.outputs.update_type == 'major' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout major update branch
+        uses: actions/checkout@v4
+        with:
+          ref: auto-update/geckoview-${{ needs.check.outputs.latest_version }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 37.0 & Build-Tools 36.0.0
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Compile check major GeckoView milestone
+        working-directory: android
+        run: gradle --no-daemon compileDebugKotlin
+
+  build_patch_release:
+    name: Build & publish updated APK release
+    needs: check
+    if: ${{ needs.check.outputs.should_build == 'true' }}
+    uses: ./.github/workflows/android-build.yml
+    with:
+      publish_release: true
+      ref_override: ${{ needs.check.outputs.bumped_sha || 'main' }}
+    secrets: inherit
