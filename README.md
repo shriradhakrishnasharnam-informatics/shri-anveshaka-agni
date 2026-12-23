@@ -48,6 +48,27 @@ Both browsers use distinct Android package IDs and install/run **side-by-side** 
 - **1-Tap Add:** [Add Shri Anveshaka Agni to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni)
 - **Config File:** [`docs/obtainium-shri-anveshaka-agni.json`](./docs/obtainium-shri-anveshaka-agni.json)
 
+
+## Download & Automatic Updates
+
+[![Get it on Obtainium](https://img.shields.io/badge/Get_it_on-Obtainium-7E57C2?style=for-the-badge&logo=android&logoColor=white)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni)
+[![Latest GitHub Release](https://img.shields.io/github/v/release/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni?style=for-the-badge&label=GitHub%20Releases&color=E65100)](https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni/releases/latest)
+
+### One-Click Setup with Obtainium (Recommended)
+1. Install **[Obtainium](https://github.com/ImranR98/Obtainium/releases/latest)** on your Android device.
+2. Tap the **Get it on Obtainium** badge above—it opens Obtainium with this repository pre-filled.
+3. Tap **Add** → **Install** to receive automatic updates whenever a new GeckoView release is published.
+
+### Manual Setup in Obtainium
+If you prefer adding it manually:
+- **App Source URL:** `https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni`
+- **APK Filter (Optional):** `arm64-v8a\.apk$` *(recommended for modern 64-bit Android phones and tablets; omit to use the universal APK)*
+
+### Direct APK & Integrity Verification
+- Download `ShriAnveshakaAgni-*-arm64-v8a.apk` (or `universal.apk`) directly from **[GitHub Releases](https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni/releases/latest)**.
+- Verify your download against the attached `SHA256SUMS.txt`.
+- **Package ID:** `in.shriradhakrishnasharnam.anveshaka.agni` *(installs cleanly side-by-side with Chromium-based **Shri Anveshaka**)*.
+
 ---
 
 ## GitHub Actions Release Signing Secrets
