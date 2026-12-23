@@ -31,7 +31,7 @@ class ExtensionManager(
     private val context: Context,
     private val runtime: GeckoRuntime,
     private val onAgentMessage: (JSONObject) -> Unit,
-    private val onOpenUrlInTab: (String) -> Unit
+    val onOpenUrlInTab: (String) -> Unit
 ) {
     private val controller: WebExtensionController = runtime.webExtensionController
     private val webExtensions = mutableMapOf<String, WebExtension>()
