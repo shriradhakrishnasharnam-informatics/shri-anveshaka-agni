@@ -68,12 +68,15 @@ jobs:
           yes | "${SDKMANAGER}" --licenses >/dev/null || true
           "${SDKMANAGER}" "platforms;android-37.0" "build-tools;36.0.0"
 
-      - name: Read pinned GeckoView version
+      - name: Read pinned GeckoView version and build release tag
         id: meta
         run: |
           VER="$(sed -nE 's/^geckoview[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' android/gradle/libs.versions.toml | head -n 1)"
+          RELEASE_VER="${VER}-r${GITHUB_RUN_NUMBER}"
           echo "geckoview_version=${VER}" >> "$GITHUB_OUTPUT"
-          echo "Building Shri Anveshaka Agni with GeckoView ${VER}"
+          echo "release_version=${RELEASE_VER}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=v${RELEASE_VER}" >> "$GITHUB_OUTPUT"
+          echo "Building Shri Anveshaka Agni v${RELEASE_VER} (GeckoView ${VER})"
 
       - name: Fetch and trim Chrome DevTools Frontend + chobitsu (<35 MB)
         run: bash android/scripts/fetch-devtools-assets.sh
@@ -110,7 +113,7 @@ jobs:
       - name: Collect APK artifacts and generate SHA256SUMS.txt
         id: artifacts
         run: |
-          VER="${{ steps.meta.outputs.geckoview_version }}"
+          REL_VER="${{ steps.meta.outputs.release_version }}"
           OUT_DIR="${RUNNER_TEMP}/release-assets"
           mkdir -p "${OUT_DIR}"
 
@@ -126,14 +129,14 @@ jobs:
           UNIV_SRC="$(find "${APK_DIR}" -name "*universal*.apk" | head -n 1 || true)"
 
           if [[ -n "${ARM64_SRC}" ]]; then
-            cp "${ARM64_SRC}" "${OUT_DIR}/ShriAnveshakaAgni-${VER}-arm64-v8a.apk"
+            cp "${ARM64_SRC}" "${OUT_DIR}/ShriAnveshakaAgni-${REL_VER}-arm64-v8a.apk"
           fi
           if [[ -n "${UNIV_SRC}" ]]; then
-            cp "${UNIV_SRC}" "${OUT_DIR}/ShriAnveshakaAgni-${VER}-universal.apk"
+            cp "${UNIV_SRC}" "${OUT_DIR}/ShriAnveshakaAgni-${REL_VER}-universal.apk"
           fi
           if [[ -z "${ARM64_SRC}" && -z "${UNIV_SRC}" ]]; then
             ANY_APK="$(find "${APK_DIR}" -name "*.apk" | head -n 1)"
-            cp "${ANY_APK}" "${OUT_DIR}/ShriAnveshakaAgni-${VER}-universal.apk"
+            cp "${ANY_APK}" "${OUT_DIR}/ShriAnveshakaAgni-${REL_VER}-universal.apk"
           fi
 
           (cd "${OUT_DIR}" && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
@@ -143,19 +146,19 @@ jobs:
       - name: Upload workflow APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ShriAnveshakaAgni-${{ steps.meta.outputs.geckoview_version }}
+          name: ShriAnveshakaAgni-${{ steps.meta.outputs.release_version }}
           path: ${{ steps.artifacts.outputs.out_dir }}/*
 
       - name: Publish GitHub Release
         if: ${{ inputs.publish_release != false && github.event_name != 'pull_request' }}
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
-          tag_name: v${{ steps.meta.outputs.geckoview_version }}
-          name: Shri Anveshaka Agni v${{ steps.meta.outputs.geckoview_version }}
+          tag_name: ${{ steps.meta.outputs.release_tag }}
+          name: Shri Anveshaka Agni ${{ steps.meta.outputs.release_tag }}
           generate_release_notes: true
           make_latest: true
           body: |
-            ## Shri Anveshaka Agni — Mozilla GeckoView `${{ steps.meta.outputs.geckoview_version }}`
+            ## Shri Anveshaka Agni — Mozilla GeckoView `${{ steps.meta.outputs.geckoview_version }}` (Build `r${{ github.run_number }}`)
 
             - **Package ID:** `in.shriradhakrishnasharnam.anveshaka.agni` (installs side-by-side with Chromium-based Shri Anveshaka)
             - **Build flavor:** `${{ steps.artifacts.outputs.build_flavor }}`
