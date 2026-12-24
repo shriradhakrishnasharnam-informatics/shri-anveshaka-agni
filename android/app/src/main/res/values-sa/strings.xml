@@ -136,4 +136,13 @@
     <string name="version_label">संस्करणम्</string>
     <string name="geckoview_label">गेकोव्यू-यन्त्रम्</string>
     <string name="package_id_label">संकुल-अभिज्ञानम्</string>
+
+    <string name="tab_bar_bg_title">पट-पट्टिका-पृष्ठभूमि-चित्रम्</string>
+    <string name="tab_bar_bg_choose">यन्त्रात् पट-पट्टिका-पृष्ठभूमि-चित्रं चिनुत</string>
+    <string name="tab_bar_bg_reset">पट-पट्टिका-चित्रं पुनःस्थापयतु</string>
+    <string name="tab_bar_bg_hint">केवलं पट-पट्टिकायाम् एव प्रयुज्यते। गृहपृष्ठम् अपरिवर्तितं तिष्ठति।</string>
+    <string name="tab_bar_bg_applied">पट-पट्टिका-चित्रम् अद्यतनीकृतम्</string>
+    <string name="tab_bar_bg_reset_done">पट-पट्टिका-चित्रं मूलरूपे पुनःस्थापितम्</string>
+    <string name="tab_bar_bg_error">चितं चित्रं लोडितुं न शक्यम्</string>
+    <string name="action_error_prefix">क्रिया विफला</string>
 </resources>

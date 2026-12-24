@@ -136,4 +136,13 @@
     <string name="version_label">Version</string>
     <string name="geckoview_label">GeckoView Engine</string>
     <string name="package_id_label">Package ID</string>
+
+    <string name="tab_bar_bg_title">Tab Bar Background Image</string>
+    <string name="tab_bar_bg_choose">Choose Tab Bar Background Image from Device</string>
+    <string name="tab_bar_bg_reset">Reset Tab Bar Image</string>
+    <string name="tab_bar_bg_hint">Applies only to the Tab Bar &amp; top chrome. Home Screen stays unchanged.</string>
+    <string name="tab_bar_bg_applied">Tab bar image updated</string>
+    <string name="tab_bar_bg_reset_done">Tab bar image reset to default theme</string>
+    <string name="tab_bar_bg_error">Unable to load selected image</string>
+    <string name="action_error_prefix">Action failed</string>
 </resources>

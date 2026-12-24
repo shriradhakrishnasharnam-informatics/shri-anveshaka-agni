@@ -122,31 +122,44 @@ class ExtensionManager(
     }
 
     fun refreshList() {
-        controller.list().accept(
-            { list ->
-                webExtensions.clear()
-                val mapped = list.orEmpty().map { ext ->
-                    webExtensions[ext.id] = ext
-                    val meta = ext.metaData
-                    InstalledExtensionInfo(
-                        id = ext.id,
-                        name = meta.name?.takeIf { it.isNotBlank() } ?: ext.id,
-                        version = meta.version.orEmpty(),
-                        description = meta.description.orEmpty(),
-                        enabled = meta.enabled,
-                        isBuiltIn = ext.id == BUILT_IN_AGENT_ID,
-                        permissions = meta.requiredPermissions?.toList().orEmpty(),
-                        origins = meta.requiredOrigins?.toList().orEmpty(),
-                        optionsPageUrl = meta.optionsPageUrl,
-                        popupUrl = null
-                    )
-                }.sortedWith(compareBy({ !it.isBuiltIn }, { it.name.lowercase() }))
-                _extensions.value = mapped
-            },
-            { err ->
-                Log.w(TAG, "Failed to list extensions: ${err?.message}")
-            }
-        )
+        runCatching {
+            controller.list().accept(
+                { list ->
+                    runCatching {
+                        webExtensions.clear()
+                        val mapped = list.orEmpty().mapNotNull { ext ->
+                            if (ext == null) return@mapNotNull null
+                            val id = ext.id ?: return@mapNotNull null
+                            webExtensions[id] = ext
+                            val meta = ext.metaData
+                            InstalledExtensionInfo(
+                                id = id,
+                                name = meta?.name?.takeIf { it.isNotBlank() } ?: id,
+                                version = meta?.version.orEmpty(),
+                                description = meta?.description.orEmpty(),
+                                enabled = meta?.enabled ?: true,
+                                isBuiltIn = id == BUILT_IN_AGENT_ID,
+                                permissions = meta?.requiredPermissions?.toList().orEmpty(),
+                                origins = meta?.requiredOrigins?.toList().orEmpty(),
+                                optionsPageUrl = meta?.optionsPageUrl,
+                                popupUrl = null
+                            )
+                        }.sortedWith(compareBy({ !it.isBuiltIn }, { it.name.lowercase() }))
+                        _extensions.value = mapped
+                    }.onFailure { err ->
+                        Log.w(TAG, "Failed to map extensions: ${err.message}")
+                        _statusMessage.value = "Could not read extension metadata: ${err.message}"
+                    }
+                },
+                { err ->
+                    Log.w(TAG, "Failed to list extensions: ${err?.message}")
+                    _statusMessage.value = "Extension list unavailable: ${err?.message ?: "unknown error"}"
+                }
+            )
+        }.onFailure { err ->
+            Log.w(TAG, "Extension controller error: ${err.message}")
+            _statusMessage.value = "Extension manager error: ${err.message}"
+        }
     }
 
     suspend fun installFromAmoOrUrl(rawInput: String) {

@@ -12,6 +12,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -91,7 +93,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -100,6 +105,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.File
 import `in`.shriradhakrishnasharnam.anveshaka.agni.BuildConfig
 import `in`.shriradhakrishnasharnam.anveshaka.agni.R
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.BrowserSettings
@@ -131,6 +137,8 @@ fun BrowserScreen(
     pendingSitePermission: SitePermissionPrompt?,
     onDismissSitePermission: () -> Unit,
     onPickLocalXpi: () -> Unit,
+    onPickTabBarImage: () -> Unit,
+    onResetTabBarImage: () -> Unit,
     onExportBookmarks: () -> Unit,
     onImportBookmarks: () -> Unit,
     onApplyPrivacySettings: () -> Unit,
@@ -154,6 +162,16 @@ fun BrowserScreen(
     val isDevToolsOpen by tabManager.isDevToolsOpen.collectAsState()
     val dockMode by tabManager.devToolsDockMode.collectAsState()
 
+    val tabBarBitmap: ImageBitmap? = remember(settings.tabBarBgImagePath, settings.tabBarBgVersion) {
+        val path = settings.tabBarBgImagePath
+        if (path.isNullOrBlank()) null
+        else runCatching {
+            val file = File(path)
+            if (file.exists() && file.canRead()) BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+            else null
+        }.getOrNull()
+    }
+
     var addressInput by remember { mutableStateOf("") }
     var showFindBar by remember { mutableStateOf(false) }
     var findQuery by remember { mutableStateOf("") }
@@ -169,6 +187,7 @@ fun BrowserScreen(
     val purgeDoneText = stringResource(R.string.session_purge_done)
     val copiedText = stringResource(R.string.copied_toast)
     val bookmarkSavedText = stringResource(R.string.bookmark_added)
+    val actionErrPrefix = stringResource(R.string.action_error_prefix)
 
     LaunchedEffect(activeTab?.id, activeTab?.url) {
         val u = activeTab?.url.orEmpty()
@@ -184,51 +203,91 @@ fun BrowserScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Tablet/Landscape top horizontal tab strip + full toolbar
+            // Tablet/Landscape top horizontal tab strip + full toolbar (with optional custom Tab Bar image ONLY)
             if (isTablet) {
-                TabletTabStrip(
-                    tabs = tabs,
-                    activeTabId = activeTabId,
-                    onSelect = { tabManager.switchToTab(it) },
-                    onClose = { tabManager.closeTab(it) },
-                    onNewTab = { tabManager.createTab(BrowserTabState.ABOUT_HOME, true) }
-                )
-                TabletToolbar(
-                    activeTab = activeTab,
-                    addressInput = addressInput,
-                    isBookmarked = isBookmarked,
-                    isDevToolsOpen = isDevToolsOpen,
-                    onAddressChange = { addressInput = it },
-                    onSubmitUrl = { tabManager.loadInput(addressInput) },
-                    onBack = { tabManager.goBack() },
-                    onForward = { tabManager.goForward() },
-                    onReloadOrStop = { if (activeTab?.isLoading == true) tabManager.stop() else tabManager.reload() },
-                    onHome = { tabManager.loadInput(BrowserTabState.ABOUT_HOME) },
-                    onToggleBookmark = {
-                        activeTab?.let {
-                            store.addBookmark(it.title, it.url)
-                            onToast(bookmarkSavedText)
-                        }
-                    },
-                    onToggleDesktop = { tabManager.toggleDesktopMode() },
-                    onToggleReader = { tabManager.toggleReaderMode() },
-                    onToggleGrayscale = { tabManager.toggleGrayscale() },
-                    onZoomOut = { tabManager.adjustZoom(-15) },
-                    onZoomIn = { tabManager.adjustZoom(+15) },
-                    onToggleFind = { showFindBar = !showFindBar },
-                    onOpenExtensions = {
-                        tabManager.extensionManager.refreshList()
-                        showExtensions = true
-                    },
-                    onToggleDevTools = {
-                        if (isDevToolsOpen) tabManager.closeDevTools()
-                        else tabManager.openDevTools(isTablet = true)
-                    },
-                    onSessionPurge = { showPurgeDialog = true },
-                    onOpenBookmarks = { showBookmarks = true },
-                    onOpenDownloads = { showDownloads = true },
-                    onOpenSettings = { showSettings = true }
-                )
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    if (tabBarBitmap != null) {
+                        Image(
+                            bitmap = tabBarBitmap,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            MaterialTheme.colorScheme.surface.copy(alpha = if (settings.grayscaleMode) 0.80f else 0.62f),
+                                            MaterialTheme.colorScheme.surface.copy(alpha = if (settings.grayscaleMode) 0.86f else 0.76f)
+                                        )
+                                    )
+                                )
+                        )
+                    }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        TabletTabStrip(
+                            tabs = tabs,
+                            activeTabId = activeTabId,
+                            hasCustomBg = tabBarBitmap != null,
+                            onSelect = { tabManager.switchToTab(it) },
+                            onClose = { tabManager.closeTab(it) },
+                            onNewTab = {
+                                runCatching { tabManager.createTab(BrowserTabState.ABOUT_HOME, true) }
+                                    .onFailure { onToast("$actionErrPrefix: ${it.message}") }
+                            }
+                        )
+                        TabletToolbar(
+                            activeTab = activeTab,
+                            addressInput = addressInput,
+                            isBookmarked = isBookmarked,
+                            isDevToolsOpen = isDevToolsOpen,
+                            hasCustomBg = tabBarBitmap != null,
+                            onAddressChange = { addressInput = it },
+                            onSubmitUrl = {
+                                runCatching { tabManager.loadInput(addressInput) }
+                                    .onFailure { onToast("$actionErrPrefix: ${it.message}") }
+                            },
+                            onBack = { runCatching { tabManager.goBack() } },
+                            onForward = { runCatching { tabManager.goForward() } },
+                            onReloadOrStop = {
+                                runCatching {
+                                    if (activeTab?.isLoading == true) tabManager.stop() else tabManager.reload()
+                                }
+                            },
+                            onHome = { runCatching { tabManager.loadInput(BrowserTabState.ABOUT_HOME) } },
+                            onToggleBookmark = {
+                                runCatching {
+                                    activeTab?.let {
+                                        store.addBookmark(it.title, it.url)
+                                        onToast(bookmarkSavedText)
+                                    }
+                                }.onFailure { onToast("$actionErrPrefix: ${it.message}") }
+                            },
+                            onToggleDesktop = { tabManager.toggleDesktopMode() },
+                            onToggleReader = { tabManager.toggleReaderMode() },
+                            onToggleGrayscale = { tabManager.toggleGrayscale() },
+                            onZoomOut = { tabManager.adjustZoom(-15) },
+                            onZoomIn = { tabManager.adjustZoom(+15) },
+                            onToggleFind = { showFindBar = !showFindBar },
+                            onOpenExtensions = {
+                                tabManager.refreshExtensionsSafe()
+                                showExtensions = true
+                            },
+                            onToggleDevTools = {
+                                runCatching {
+                                    if (isDevToolsOpen) tabManager.closeDevTools()
+                                    else tabManager.openDevTools(isTablet = true)
+                                }.onFailure { onToast("$actionErrPrefix: ${it.message}") }
+                            },
+                            onSessionPurge = { showPurgeDialog = true },
+                            onOpenBookmarks = { showBookmarks = true },
+                            onOpenDownloads = { showDownloads = true },
+                            onOpenSettings = { showSettings = true }
+                        )
+                    }
+                }
             }
 
             if (activeTab?.isLoading == true) {
@@ -414,7 +473,7 @@ fun BrowserScreen(
                                 leadingIcon = { Icon(Icons.Outlined.Extension, null) },
                                 onClick = {
                                     showOverflow = false
-                                    tabManager.extensionManager.refreshList()
+                                    tabManager.refreshExtensionsSafe()
                                     showExtensions = true
                                 }
                             )
@@ -458,13 +517,15 @@ fun BrowserScreen(
                                 leadingIcon = { Icon(Icons.Outlined.Share, null) },
                                 onClick = {
                                     showOverflow = false
-                                    activeTab?.url?.let { url ->
-                                        val share = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, url)
+                                    runCatching {
+                                        activeTab?.url?.let { url ->
+                                            val share = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, url)
+                                            }
+                                            context.startActivity(Intent.createChooser(share, null))
                                         }
-                                        context.startActivity(Intent.createChooser(share, null))
-                                    }
+                                    }.onFailure { onToast("$actionErrPrefix: ${it.message}") }
                                 }
                             )
                             DropdownMenuItem(
@@ -472,11 +533,13 @@ fun BrowserScreen(
                                 leadingIcon = { Icon(Icons.Outlined.Lock, null) },
                                 onClick = {
                                     showOverflow = false
-                                    activeTab?.url?.let { url ->
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("url", url))
-                                        onToast(copiedText)
-                                    }
+                                    runCatching {
+                                        activeTab?.url?.let { url ->
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            cm?.setPrimaryClip(ClipData.newPlainText("url", url))
+                                            onToast(copiedText)
+                                        }
+                                    }.onFailure { onToast("$actionErrPrefix: ${it.message}") }
                                 }
                             )
                             DropdownMenuItem(
@@ -558,12 +621,14 @@ fun BrowserScreen(
     if (showSettings) {
         SettingsSheet(
             settings = settings,
-            bridgePort = tabManager.bridgeServer.port,
+            bridgePort = tabManager.getBridgePortSafe(),
             onUpdateSettings = { transform ->
                 store.updateSettings(transform)
                 onApplyPrivacySettings()
             },
             onLanguageChange = onLanguageChange,
+            onPickTabBarImage = onPickTabBarImage,
+            onResetTabBarImage = onResetTabBarImage,
             onOpenUrl = { url -> tabManager.createTab(url, switchTo = true) },
             onSessionPurge = { showPurgeDialog = true },
             onToast = onToast,
@@ -586,6 +651,7 @@ fun BrowserScreen(
 private fun TabletTabStrip(
     tabs: List<BrowserTabState>,
     activeTabId: String?,
+    hasCustomBg: Boolean = false,
     onSelect: (String) -> Unit,
     onClose: (String) -> Unit,
     onNewTab: () -> Unit
@@ -594,7 +660,7 @@ private fun TabletTabStrip(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(if (hasCustomBg) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
@@ -606,8 +672,11 @@ private fun TabletTabStrip(
                     .padding(end = 4.dp)
                     .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
                     .background(
-                        if (selected) MaterialTheme.colorScheme.surface
-                        else Color.Transparent
+                        when {
+                            selected -> MaterialTheme.colorScheme.surface.copy(alpha = if (hasCustomBg) 0.92f else 1f)
+                            hasCustomBg -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            else -> Color.Transparent
+                        }
                     )
                     .clickable { onSelect(tab.id) }
                     .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
@@ -637,6 +706,7 @@ private fun TabletToolbar(
     addressInput: String,
     isBookmarked: Boolean,
     isDevToolsOpen: Boolean,
+    hasCustomBg: Boolean = false,
     onAddressChange: (String) -> Unit,
     onSubmitUrl: () -> Unit,
     onBack: () -> Unit,
@@ -661,7 +731,10 @@ private fun TabletToolbar(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(
+                if (hasCustomBg) MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+                else MaterialTheme.colorScheme.surface
+            )
             .padding(horizontal = 6.dp, vertical = 4.dp)
     ) {
         IconButton(onClick = onBack, enabled = activeTab?.canGoBack == true) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }

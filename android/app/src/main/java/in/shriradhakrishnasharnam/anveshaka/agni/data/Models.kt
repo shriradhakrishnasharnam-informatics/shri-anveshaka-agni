@@ -70,7 +70,9 @@ data class BrowserSettings(
     val defaultZoomPercent: Int = 100,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val remoteDebuggingEnabled: Boolean = false,
-    val languageTag: String = "en"
+    val languageTag: String = "en",
+    val tabBarBgImagePath: String? = null,
+    val tabBarBgVersion: Long = 0L
 )
 
 data class Bookmark(

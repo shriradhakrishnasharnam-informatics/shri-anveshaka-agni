@@ -93,7 +93,7 @@ private val GrayscaleDarkColors = darkColorScheme(
     outline = Color(0xFFB0B0B0)
 )
 
-// Generous line heights prevent Devanagari matra clipping across mobile and 12-inch tablets.
+// Generous line heights prevent Devanagari matra clipping across mobile and tablets.
 private val ShriTypography = Typography(
     headlineSmall = TextStyle(
         fontFamily = FontFamily.Serif,

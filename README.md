@@ -13,7 +13,7 @@
   <img alt="UI: हिन्दी | English | संस्कृतम्" src="https://img.shields.io/badge/UI-%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%7C%20English%20%7C%20%E0%A4%B8%E0%A4%82%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A5%83%E0%A4%A4%E0%A4%AE%E0%A5%8D-6A1B9A?style=flat-square" />
 </p>
 
-A privacy-hardened, lightweight, open-source Android & 12-inch Tablet web browser built on **Mozilla GeckoView**, featuring native **Firefox WebExtension (`.xpi`) support**, a **desktop-grade on-device DevTools bridge** (official Chrome DevTools Frontend + `chobitsu` + privileged GeckoView WebExtension agent, plus native Firefox Remote Debugging), an **automated upstream GeckoView Stable update pipeline**, and a trilingual offline-first **Web Companion & Firefox Extension Toolkit PWA** at [`https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka-agni/`](https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka-agni/).
+A privacy-hardened, lightweight, open-source Android & Tablet web browser built on **Mozilla GeckoView**, featuring native **Firefox WebExtension (`.xpi`) support**, a **desktop-grade on-device DevTools bridge** (official Chrome DevTools Frontend + `chobitsu` + privileged GeckoView WebExtension agent, plus native Firefox Remote Debugging), an **automated upstream GeckoView Stable update pipeline**, and a trilingual offline-first **Web Companion & Firefox Extension Toolkit PWA** at [`https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka-agni/`](https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka-agni/).
 
 ---
 
@@ -24,13 +24,13 @@ A privacy-hardened, lightweight, open-source Android & 12-inch Tablet web browse
 | **Shri Anveshaka Agni** (this repo) | Mozilla GeckoView (`MPL-2.0`) | `in.shriradhakrishnasharnam.anveshaka.agni` | [shri-anveshaka-agni](https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni) |
 | **Shri Anveshaka** | Chromium (`BSD-3-Clause`) | `in.shriradhakrishnasharnam.anveshaka` | [shri-anveshaka](https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka) |
 
-Both browsers use distinct Android package IDs and install/run **side-by-side** on the same smartphone or 12-inch tablet without conflict.
+Both browsers use distinct Android package IDs and install/run **side-by-side** on the same smartphone or tablet without conflict.
 
 ---
 
 ## Key Features
 
-1. **Adaptive Phone & 12-Inch Tablet UX** — Desktop-style top horizontal tab strip and full toolbar on `sw600dp+` tablets/landscape; thumb-friendly bottom omnibox and tab grid drawer on phones.
+1. **Adaptive Phone & Tablet UX** — Desktop-style top horizontal tab strip and full toolbar on `sw600dp+` tablets/landscape; thumb-friendly bottom omnibox and tab grid drawer on phones.
 2. **Native Firefox WebExtension Support (`.xpi` & AMO)** — Install, audit permissions, enable/disable, open popups/options, and remove standard Firefox add-ons (`uBlock Origin`, `NoScript`, `Dark Reader`, custom MV2/MV3 `.xpi` packages) from `addons.mozilla.org` or local storage.
 3. **Desktop-Grade On-Device DevTools + Firefox Remote Debugging** —
    - `android/scripts/fetch-devtools-assets.sh` fetches and trims official Chrome DevTools Frontend + `chobitsu` under 35 MB during CI/build.

@@ -250,49 +250,67 @@ class TabManager(
         tabId?.let { sessions[it]?.stop() }
     }
 
+    fun getBridgePortSafe(): Int = if (::bridgeServer.isInitialized) bridgeServer.port else 0
+
+    fun refreshExtensionsSafe() {
+        if (::extensionManager.isInitialized) {
+            runCatching { extensionManager.refreshList() }
+                .onFailure { onToast("Extensions unavailable: ${it.message}") }
+        }
+    }
+
     fun toggleDesktopMode(tabId: String? = _activeTabId.value) {
         val target = tabId ?: return
         val tab = _tabs.value.firstOrNull { it.id == target } ?: return
         val session = sessions[target] ?: return
-        val next = !tab.isDesktopMode
-        session.settings.userAgentMode = if (next) {
-            GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
-        } else {
-            GeckoSessionSettings.USER_AGENT_MODE_MOBILE
-        }
-        updateTab(target) { it.copy(isDesktopMode = next) }
-        if (tab.url != BrowserTabState.ABOUT_HOME) {
-            session.reload()
-        }
+        runCatching {
+            val next = !tab.isDesktopMode
+            session.settings.userAgentMode = if (next) {
+                GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
+            } else {
+                GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+            }
+            updateTab(target) { it.copy(isDesktopMode = next) }
+            if (tab.url != BrowserTabState.ABOUT_HOME) {
+                session.reload()
+            }
+        }.onFailure { onToast("Desktop toggle failed: ${it.message}") }
     }
 
     fun toggleReaderMode(tabId: String? = _activeTabId.value) {
         val target = tabId ?: return
         val tab = _tabs.value.firstOrNull { it.id == target } ?: return
-        val next = !tab.isReaderMode
-        updateTab(target) { it.copy(isReaderMode = next) }
-        extensionManager.sendToDevToolsAgent(
-            JSONObject()
-                .put("type", "browser_action")
-                .put("action", "reader")
-                .put("tabUrl", tab.url)
-                .put("enabled", next)
-        )
+        if (!::extensionManager.isInitialized) return
+        runCatching {
+            val next = !tab.isReaderMode
+            updateTab(target) { it.copy(isReaderMode = next) }
+            extensionManager.sendToDevToolsAgent(
+                JSONObject()
+                    .put("type", "browser_action")
+                    .put("action", "reader")
+                    .put("tabUrl", tab.url)
+                    .put("enabled", next)
+            )
+        }.onFailure { onToast("Reader mode failed: ${it.message}") }
     }
 
     fun toggleGrayscale(tabId: String? = _activeTabId.value) {
         val target = tabId ?: return
         val tab = _tabs.value.firstOrNull { it.id == target } ?: return
-        val next = !tab.isGrayscale
-        updateTab(target) { it.copy(isGrayscale = next) }
-        store.updateSettings { it.copy(grayscaleMode = next) }
-        extensionManager.sendToDevToolsAgent(
-            JSONObject()
-                .put("type", "browser_action")
-                .put("action", "grayscale")
-                .put("tabUrl", tab.url)
-                .put("enabled", next)
-        )
+        runCatching {
+            val next = !tab.isGrayscale
+            updateTab(target) { it.copy(isGrayscale = next) }
+            store.updateSettings { it.copy(grayscaleMode = next) }
+            if (::extensionManager.isInitialized) {
+                extensionManager.sendToDevToolsAgent(
+                    JSONObject()
+                        .put("type", "browser_action")
+                        .put("action", "grayscale")
+                        .put("tabUrl", tab.url)
+                        .put("enabled", next)
+                )
+            }
+        }.onFailure { onToast("Grayscale toggle failed: ${it.message}") }
     }
 
     fun adjustZoom(delta: Int, tabId: String? = _activeTabId.value) {
@@ -300,6 +318,7 @@ class TabManager(
         val tab = _tabs.value.firstOrNull { it.id == target } ?: return
         val next = if (delta == 0) 100 else (tab.zoomPercent + delta).coerceIn(50, 225)
         updateTab(target) { it.copy(zoomPercent = next) }
+        if (!::extensionManager.isInitialized) return
         runCatching {
             val scale = next / 100.0
             val expr = "document.documentElement.style.zoom = '$scale';"
@@ -317,36 +336,44 @@ class TabManager(
 
     fun findInPage(query: String, forward: Boolean = true, tabId: String? = _activeTabId.value) {
         val session = tabId?.let { sessions[it] } ?: return
-        if (query.isBlank()) {
-            session.finder.clear()
-            return
+        runCatching {
+            if (query.isBlank()) {
+                session.finder.clear()
+                return
+            }
+            val flags = if (forward) 0 else GeckoSession.FINDER_FIND_BACKWARDS
+            session.finder.find(query, flags)
         }
-        val flags = if (forward) 0 else GeckoSession.FINDER_FIND_BACKWARDS
-        session.finder.find(query, flags)
     }
 
     fun clearFind(tabId: String? = _activeTabId.value) {
-        tabId?.let { sessions[it]?.finder?.clear() }
+        runCatching { tabId?.let { sessions[it]?.finder?.clear() } }
     }
 
     fun openDevTools(isTablet: Boolean) {
         val active = getActiveTab() ?: return
-        val targetTabId = if (active.isDevToolsTab) devToolsTargetTabId ?: return else active.id
-        devToolsTargetTabId = targetTabId
-        val devToolsUrl = bridgeServer.buildDevToolsUrl(targetTabId)
-
-        if (isTablet) {
-            getDevToolsSession().loadUri(devToolsUrl)
-            _isDevToolsOpen.value = true
-        } else {
-            val existing = _tabs.value.firstOrNull { it.isDevToolsTab }
-            if (existing != null) {
-                switchToTab(existing.id)
-                sessions[existing.id]?.loadUri(devToolsUrl)
-            } else {
-                createTab(devToolsUrl, switchTo = true, isDevToolsTab = true)
-            }
+        if (!::bridgeServer.isInitialized) {
+            onToast("DevTools bridge is still starting")
+            return
         }
+        runCatching {
+            val targetTabId = if (active.isDevToolsTab) devToolsTargetTabId ?: return else active.id
+            devToolsTargetTabId = targetTabId
+            val devToolsUrl = bridgeServer.buildDevToolsUrl(targetTabId)
+
+            if (isTablet) {
+                getDevToolsSession().loadUri(devToolsUrl)
+                _isDevToolsOpen.value = true
+            } else {
+                val existing = _tabs.value.firstOrNull { it.isDevToolsTab }
+                if (existing != null) {
+                    switchToTab(existing.id)
+                    sessions[existing.id]?.loadUri(devToolsUrl)
+                } else {
+                    createTab(devToolsUrl, switchTo = true, isDevToolsTab = true)
+                }
+            }
+        }.onFailure { onToast("Could not open DevTools: ${it.message}") }
     }
 
     fun closeDevTools() {

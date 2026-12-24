@@ -9,6 +9,8 @@
 package `in`.shriradhakrishnasharnam.anveshaka.agni
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -22,10 +24,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.lifecycleScope
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.SitePermissionPrompt
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.TabManager
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.BrowserScreen
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.theme.ShriAnveshakaAgniTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
 
@@ -36,8 +44,20 @@ class MainActivity : AppCompatActivity() {
     private val pickXpiLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
+        if (uri != null && ::tabManager.isInitialized) {
+            runCatching {
+                tabManager.extensionManager.installLocalXpi(uri)
+            }.onFailure { err ->
+                toast("Extension import failed: ${err.message}")
+            }
+        }
+    }
+
+    private val pickTabBarImageLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
         if (uri != null) {
-            tabManager.extensionManager.installLocalXpi(uri)
+            saveTabBarBackgroundImage(uri)
         }
     }
 
@@ -81,13 +101,18 @@ class MainActivity : AppCompatActivity() {
             runtime = app.geckoRuntime,
             store = app.store,
             onSitePermissionPrompt = { prompt ->
-                runOnUiThread { pendingSitePermission = prompt }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        pendingSitePermission = prompt
+                    }
+                }
             },
             onToast = { message ->
                 runOnUiThread { toast(message) }
             }
         )
-        tabManager.initializeBridges()
+        runCatching { tabManager.initializeBridges() }
+            .onFailure { err -> toast("Startup notice: ${err.message}") }
         handleIncomingIntent(intent)
 
         setContent {
@@ -102,20 +127,49 @@ class MainActivity : AppCompatActivity() {
                     pendingSitePermission = pendingSitePermission,
                     onDismissSitePermission = { pendingSitePermission = null },
                     onPickLocalXpi = {
-                        pickXpiLauncher.launch(arrayOf("application/x-xpinstall", "application/zip", "*/*"))
+                        runCatching {
+                            pickXpiLauncher.launch(arrayOf("application/x-xpinstall", "application/zip", "*/*"))
+                        }.onFailure { err ->
+                            toast("Cannot open file picker: ${err.message}")
+                        }
+                    },
+                    onPickTabBarImage = {
+                        runCatching {
+                            pickTabBarImageLauncher.launch(arrayOf("image/*"))
+                        }.onFailure { err ->
+                            toast("Cannot open image picker: ${err.message}")
+                        }
+                    },
+                    onResetTabBarImage = {
+                        resetTabBarBackgroundImage()
                     },
                     onExportBookmarks = {
-                        exportBookmarksLauncher.launch("shri-anveshaka-agni-bookmarks.json")
+                        runCatching {
+                            exportBookmarksLauncher.launch("shri-anveshaka-agni-bookmarks.json")
+                        }.onFailure { err ->
+                            toast("Export failed: ${err.message}")
+                        }
                     },
                     onImportBookmarks = {
-                        importBookmarksLauncher.launch(arrayOf("application/json", "text/plain"))
+                        runCatching {
+                            importBookmarksLauncher.launch(arrayOf("application/json", "text/plain"))
+                        }.onFailure { err ->
+                            toast("Import failed: ${err.message}")
+                        }
                     },
-                    onApplyPrivacySettings = { app.applyPrivacySettings() },
+                    onApplyPrivacySettings = {
+                        runCatching { app.applyPrivacySettings() }
+                            .onFailure { err -> toast("Privacy update notice: ${err.message}") }
+                    },
                     onLanguageChange = { langTag ->
-                        app.store.updateSettings { it.copy(languageTag = langTag) }
-                        AppCompatDelegate.setApplicationLocales(
-                            LocaleListCompat.forLanguageTags(langTag)
-                        )
+                        runCatching {
+                            app.store.updateSettings { it.copy(languageTag = langTag) }
+                            AppCompatDelegate.setApplicationLocales(
+                                LocaleListCompat.forLanguageTags(langTag)
+                            )
+                        }.onFailure { err ->
+                            toast("Language switch notice: ${err.message}")
+                        }
                     },
                     onToast = { msg -> toast(msg) }
                 )
@@ -129,25 +183,96 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
+        if (!::tabManager.isInitialized) return
         val data = intent?.data ?: return
         val scheme = data.scheme?.lowercase().orEmpty()
         val path = data.path?.lowercase().orEmpty()
-        when {
-            path.endsWith(".xpi") || intent.type == "application/x-xpinstall" -> {
-                tabManager.extensionManager.installLocalXpi(data)
+        runCatching {
+            when {
+                path.endsWith(".xpi") || intent.type == "application/x-xpinstall" -> {
+                    tabManager.extensionManager.installLocalXpi(data)
+                }
+                scheme == "http" || scheme == "https" -> {
+                    tabManager.createTab(data.toString(), switchTo = true)
+                }
             }
-            scheme == "http" || scheme == "https" -> {
-                tabManager.createTab(data.toString(), switchTo = true)
+        }.onFailure { err ->
+            toast("Could not handle link: ${err.message}")
+        }
+    }
+
+    private fun saveTabBarBackgroundImage(uri: Uri) {
+        lifecycleScope.launch {
+            val savedPath = withContext(Dispatchers.IO) {
+                runCatching {
+                    val outFile = File(filesDir, TAB_BAR_BG_FILENAME)
+                    // Decode bounds first to prevent OOM on large camera photos
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, bounds)
+                    }
+                    var sample = 1
+                    val maxDim = 1920
+                    while ((bounds.outWidth / sample) > maxDim || (bounds.outHeight / sample) > maxDim) {
+                        sample *= 2
+                    }
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val bmp = contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, opts)
+                    } ?: error("Invalid image")
+
+                    try {
+                        FileOutputStream(outFile).use { out ->
+                            bmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                            out.flush()
+                        }
+                    } finally {
+                        bmp.recycle()
+                    }
+                    outFile.absolutePath
+                }.getOrNull()
+            }
+
+            if (savedPath != null) {
+                app.store.updateSettings {
+                    it.copy(
+                        tabBarBgImagePath = savedPath,
+                        tabBarBgVersion = System.currentTimeMillis()
+                    )
+                }
+                toast(getString(R.string.tab_bar_bg_applied))
+            } else {
+                toast(getString(R.string.tab_bar_bg_error))
             }
         }
     }
 
+    private fun resetTabBarBackgroundImage() {
+        runCatching {
+            val f = File(filesDir, TAB_BAR_BG_FILENAME)
+            if (f.exists()) f.delete()
+        }
+        app.store.updateSettings {
+            it.copy(tabBarBgImagePath = null, tabBarBgVersion = 0L)
+        }
+        toast(getString(R.string.tab_bar_bg_reset_done))
+    }
+
     private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        if (isFinishing || isDestroyed) return
+        runCatching {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onDestroy() {
-        tabManager.shutdown()
+        if (::tabManager.isInitialized) {
+            runCatching { tabManager.shutdown() }
+        }
         super.onDestroy()
+    }
+
+    companion object {
+        private const val TAB_BAR_BG_FILENAME = "tab_bar_bg.jpg"
     }
 }

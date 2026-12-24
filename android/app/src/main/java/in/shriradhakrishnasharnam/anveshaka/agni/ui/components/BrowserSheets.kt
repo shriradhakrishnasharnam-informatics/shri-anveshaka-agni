@@ -12,24 +12,30 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -39,7 +45,9 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
@@ -55,9 +63,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,11 +77,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import `in`.shriradhakrishnasharnam.anveshaka.agni.BuildConfig
 import `in`.shriradhakrishnasharnam.anveshaka.agni.R
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.Bookmark
@@ -91,6 +102,49 @@ import `in`.shriradhakrishnasharnam.anveshaka.agni.data.UpdateReleaseInfo
 import `in`.shriradhakrishnasharnam.anveshaka.agni.updater.UpdateChecker
 import kotlinx.coroutines.launch
 
+/**
+ * Crash-proof modal dialog sheet compatible with GeckoView SurfaceView and
+ * Android 14/15/16 tablets (avoids Material3 ModalBottomSheet SheetState /
+ * AppCompat theme / EdgeToEdge crashes).
+ */
+@Composable
+private fun SafeModalSheet(
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.50f))
+                .clickable(onClick = onDismissRequest)
+                .padding(horizontal = 16.dp, vertical = 20.dp)
+                .imePadding()
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 6.dp,
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 640.dp)
+                    .heightIn(max = 660.dp)
+                    .clickable(enabled = false) {}
+            ) {
+                Box(modifier = Modifier.padding(vertical = 8.dp)) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ExtensionsSheet(
@@ -106,7 +160,7 @@ fun ExtensionsSheet(
 ) {
     var urlInput by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SafeModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -308,7 +362,7 @@ fun BookmarksSheet(
         query.isBlank() || it.title.contains(query, true) || it.url.contains(query, true)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SafeModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -393,7 +447,7 @@ fun DownloadsSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SafeModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -464,7 +518,7 @@ fun TabGridSheet(
     onPurgeAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SafeModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -560,6 +614,8 @@ fun SettingsSheet(
     bridgePort: Int,
     onUpdateSettings: ((BrowserSettings) -> BrowserSettings) -> Unit,
     onLanguageChange: (String) -> Unit,
+    onPickTabBarImage: () -> Unit,
+    onResetTabBarImage: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onSessionPurge: () -> Unit,
     onToast: (String) -> Unit,
@@ -577,7 +633,7 @@ fun SettingsSheet(
     val shaOkMsg = stringResource(R.string.sha_verified)
     val shaFailMsg = stringResource(R.string.sha_mismatch)
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SafeModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -629,6 +685,32 @@ fun SettingsSheet(
                 checked = settings.grayscaleMode,
                 onCheckedChange = { v -> onUpdateSettings { it.copy(grayscaleMode = v) } }
             )
+
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.tab_bar_bg_title), style = MaterialTheme.typography.labelMedium)
+            Text(
+                stringResource(R.string.tab_bar_bg_hint),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(onClick = onPickTabBarImage) {
+                    Icon(Icons.Outlined.Image, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.tab_bar_bg_choose))
+                }
+                TextButton(
+                    enabled = !settings.tabBarBgImagePath.isNullOrBlank(),
+                    onClick = onResetTabBarImage
+                ) {
+                    Icon(Icons.Outlined.Restore, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.tab_bar_bg_reset))
+                }
+            }
 
             HorizontalDivider()
             SectionTitle(stringResource(R.string.search_section))

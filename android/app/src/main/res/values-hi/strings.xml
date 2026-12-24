@@ -136,4 +136,13 @@
     <string name="version_label">संस्करण</string>
     <string name="geckoview_label">गेकोव्यू इंजन</string>
     <string name="package_id_label">पैकेज आईडी</string>
+
+    <string name="tab_bar_bg_title">टैब बार पृष्ठभूमि छवि</string>
+    <string name="tab_bar_bg_choose">डिवाइस से टैब बार पृष्ठभूमि छवि चुनें</string>
+    <string name="tab_bar_bg_reset">टैब बार छवि रीसेट करें</string>
+    <string name="tab_bar_bg_hint">केवल टैब बार व शीर्ष पट्टी पर लागू होता है। होम स्क्रीन अपरिवर्तित रहती है।</string>
+    <string name="tab_bar_bg_applied">टैब बार छवि अपडेट हो गई</string>
+    <string name="tab_bar_bg_reset_done">टैब बार छवि डिफ़ॉल्ट थीम पर रीसेट हो गई</string>
+    <string name="tab_bar_bg_error">चुनी गई छवि लोड नहीं हो सकी</string>
+    <string name="action_error_prefix">क्रिया विफल</string>
 </resources>

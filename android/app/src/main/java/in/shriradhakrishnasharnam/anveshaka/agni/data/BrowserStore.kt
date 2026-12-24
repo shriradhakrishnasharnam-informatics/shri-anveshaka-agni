@@ -51,7 +51,9 @@ class BrowserStore(context: Context) {
         defaultZoomPercent = prefs.getInt("default_zoom_percent", 100),
         themeMode = ThemeMode.fromId(prefs.getString("theme_mode", "system").orEmpty()),
         remoteDebuggingEnabled = prefs.getBoolean("remote_debugging_enabled", false),
-        languageTag = prefs.getString("language_tag", "en") ?: "en"
+        languageTag = prefs.getString("language_tag", "en") ?: "en",
+        tabBarBgImagePath = prefs.getString("tab_bar_bg_image_path", null)?.takeIf { it.isNotBlank() },
+        tabBarBgVersion = prefs.getLong("tab_bar_bg_version", 0L)
     )
 
     fun updateSettings(transform: (BrowserSettings) -> BrowserSettings) {
@@ -72,6 +74,8 @@ class BrowserStore(context: Context) {
             .putString("theme_mode", next.themeMode.id)
             .putBoolean("remote_debugging_enabled", next.remoteDebuggingEnabled)
             .putString("language_tag", next.languageTag)
+            .putString("tab_bar_bg_image_path", next.tabBarBgImagePath)
+            .putLong("tab_bar_bg_version", next.tabBarBgVersion)
             .apply()
     }
 
