@@ -194,4 +194,66 @@
     <string name="theme_applied_toast">Theme applied: %1$s</string>
     <string name="theme_install_failed">Theme install failed: %1$s</string>
     <string name="theme_reset_done">Reset to default Shri Agni theme</string>
+
+    <string name="history">History</string>
+    <string name="no_history">No browsing history yet.</string>
+    <string name="grayscale_short">Grayscale</string>
+    <string name="eink_contrast_mode">Ultra-Contrast E-Ink Reading Preset</string>
+    <string name="extensions_and_themes">Extensions &amp; Themes</string>
+    <string name="extensions_themes_subtitle">Install .xpi add-ons &amp; desktop Firefox themes</string>
+    <string name="devtools_subtitle_short">Console • Elements • Network • Sources</string>
+    <string name="settings_search_hint">Search settings…</string>
+    <string name="customize_homepage">Customize Homepage</string>
+    <string name="show_quick_links">Show Quick Links Grid</string>
+    <string name="desktop_firefox_experience">Desktop Firefox Experience (Global Desktop UA)</string>
+    <string name="default_page_zoom">Default Page Zoom</string>
+    <string name="force_enable_zoom">Force Enable Pinch Zoom on All Sites</string>
+    <string name="delete_on_quit">Delete Browsing Data on Quit</string>
+    <string name="advanced_dev_section">Advanced &amp; Developer</string>
+
+    <string name="home_photo_title">Home Showcase Photo</string>
+    <string name="home_photo_choose">Choose Home Photo</string>
+    <string name="home_photo_change">Change Home Photo</string>
+    <string name="home_photo_remove">Remove / Reset to Blank</string>
+    <string name="home_photo_fit">Fit (Full)</string>
+    <string name="home_photo_fill">Fill (Crop)</string>
+    <string name="home_photo_rounded">Rounded Card</string>
+    <string name="home_photo_edge">Edge-to-Edge</string>
+    <string name="home_photo_dim">Dim / Night Comfort</string>
+    <string name="home_photo_sync_gray">Sync with Grayscale Mode</string>
+    <string name="home_photo_applied">Home showcase photo updated</string>
+    <string name="home_photo_removed">Home photo removed</string>
+
+    <string name="exit_reader">Exit Reader</string>
+    <string name="reader_read_aloud">Read Aloud</string>
+    <string name="reader_appearance">Reader Appearance</string>
+
+    <string name="vpn_title">VPN &amp; Privacy Routing</string>
+    <string name="vpn_routing_mode">Routing Mode</string>
+    <string name="vpn_mode_off">Off</string>
+    <string name="vpn_mode_free_orbot">Free: Orbot + DoH</string>
+    <string name="vpn_mode_wireguard">WireGuard (.conf)</string>
+    <string name="vpn_mode_proxy">BYO Proxy</string>
+    <string name="vpn_state_off">Off / Direct</string>
+    <string name="vpn_state_system">System VPN Active</string>
+    <string name="vpn_state_orbot_active">Protected via Orbot (Tor)</string>
+    <string name="vpn_state_orbot_waiting">Waiting for Orbot (port 9050)</string>
+    <string name="vpn_state_wireguard">WireGuard Config Ready (Handoff)</string>
+    <string name="vpn_state_proxy">Protected via Proxy</string>
+    <string name="vpn_system_detected_note">External Android VPN tunnel detected (e.g. Proton/Mozilla/WireGuard).</string>
+    <string name="vpn_honest_subtitle">Off by default. Browser-only proxy via WebExtension or external WireGuard VPN.</string>
+    <string name="vpn_free_card_title">Free Mode (Orbot / Tor + Encrypted DoH)</string>
+    <string name="vpn_free_card_desc">Encrypted DoH hides DNS lookups only (not your IP). Start Orbot for free Tor IP routing via 127.0.0.1:9050.</string>
+    <string name="vpn_orbot_not_running">Orbot is installed but not listening on 127.0.0.1:9050 yet.</string>
+    <string name="vpn_orbot_not_installed">Orbot is not installed. Install Orbot (F-Droid) or Proton VPN Free below.</string>
+    <string name="vpn_open_orbot">Open / Start Orbot</string>
+    <string name="vpn_wg_title">WireGuard Config &amp; Handoff</string>
+    <string name="vpn_wg_handoff_note">Import &amp; validate any WireGuard .conf (Proton VPN, Mullvad, Mozilla VPN, IVPN, WARP) and hand off to the official WireGuard app.</string>
+    <string name="vpn_mozilla_honest_note">Note: Mozilla VPN free tier requires official Firefox + FxA private JWT tokens. Use a WireGuard .conf or official Mozilla VPN app here.</string>
+    <string name="vpn_import_conf">Import .conf</string>
+    <string name="vpn_handoff_wireguard">Open in WireGuard</string>
+    <string name="vpn_proxy_title">Bring-Your-Own Proxy</string>
+    <string name="vpn_site_rule">Per-site rule</string>
+    <string name="vpn_verify_ip">Verify Exit IP</string>
+    <string name="vpn_check_now">Check Now</string>
 </resources>

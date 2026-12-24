@@ -194,4 +194,66 @@
     <string name="theme_applied_toast">थीम लागू हुई: %1$s</string>
     <string name="theme_install_failed">थीम इंस्टॉल विफल: %1$s</string>
     <string name="theme_reset_done">डिफ़ॉल्ट श्री अग्नि थीम पुनः लागू हो गई</string>
+
+    <string name="history">इतिहास</string>
+    <string name="no_history">अभी कोई ब्राउज़िंग इतिहास नहीं है।</string>
+    <string name="grayscale_short">ग्रेस्केल</string>
+    <string name="eink_contrast_mode">अति-कंट्रास्ट ई-इंक पठन प्रीसेट</string>
+    <string name="extensions_and_themes">एक्सटेंशन व थीम्स</string>
+    <string name="extensions_themes_subtitle">.xpi ऐड-ऑन और डेस्कटॉप फ़ायरफ़ॉक्स थीम्स इंस्टॉल करें</string>
+    <string name="devtools_subtitle_short">Console • Elements • Network • Sources</string>
+    <string name="settings_search_hint">सेटिंग्स खोजें…</string>
+    <string name="customize_homepage">होम पृष्ठ अनुकूलित करें</string>
+    <string name="show_quick_links">त्वरित लिंक ग्रिड दिखाएँ</string>
+    <string name="desktop_firefox_experience">डेस्कटॉप फ़ायरफ़ॉक्स अनुभव (ग्लोबल डेस्कटॉप UA)</string>
+    <string name="default_page_zoom">डिफ़ॉल्ट पृष्ठ ज़ूम</string>
+    <string name="force_enable_zoom">सभी साइटों पर पिंच ज़ूम सक्षम करें</string>
+    <string name="delete_on_quit">बंद करते समय ब्राउज़िंग डेटा हटाएँ</string>
+    <string name="advanced_dev_section">उन्नत व डेवलपर</string>
+
+    <string name="home_photo_title">होम शोकेस फ़ोटो</string>
+    <string name="home_photo_choose">होम फ़ोटो चुनें</string>
+    <string name="home_photo_change">होम फ़ोटो बदलें</string>
+    <string name="home_photo_remove">हटाएँ / रिक्त रखें</string>
+    <string name="home_photo_fit">फिट (पूर्ण)</string>
+    <string name="home_photo_fill">फ़िल (क्रॉप)</string>
+    <string name="home_photo_rounded">गोल कार्ड</string>
+    <string name="home_photo_edge">किनारे से किनारे</string>
+    <string name="home_photo_dim">मंदता / रात्रि आराम</string>
+    <string name="home_photo_sync_gray">ग्रेस्केल मोड के साथ सिंक करें</string>
+    <string name="home_photo_applied">होम शोकेस फ़ोटो अपडेट हो गई</string>
+    <string name="home_photo_removed">होम फ़ोटो हटाई गई</string>
+
+    <string name="exit_reader">पठन मोड बंद करें</string>
+    <string name="reader_read_aloud">बोलकर सुनाएँ</string>
+    <string name="reader_appearance">पठन रूप-रंग</string>
+
+    <string name="vpn_title">VPN व गोपनीयता रूटिंग</string>
+    <string name="vpn_routing_mode">रूटिंग मोड</string>
+    <string name="vpn_mode_off">बंद</string>
+    <string name="vpn_mode_free_orbot">निःशुल्क: Orbot + DoH</string>
+    <string name="vpn_mode_wireguard">WireGuard (.conf)</string>
+    <string name="vpn_mode_proxy">अपना प्रॉक्सी</string>
+    <string name="vpn_state_off">बंद / सीधा</string>
+    <string name="vpn_state_system">सिस्टम VPN सक्रिय</string>
+    <string name="vpn_state_orbot_active">Orbot (Tor) द्वारा सुरक्षित</string>
+    <string name="vpn_state_orbot_waiting">Orbot की प्रतीक्षा (पोर्ट 9050)</string>
+    <string name="vpn_state_wireguard">WireGuard कॉन्फ़िग तैयार (हैंडऑफ़)</string>
+    <string name="vpn_state_proxy">प्रॉक्सी द्वारा सुरक्षित</string>
+    <string name="vpn_system_detected_note">बाहरी Android VPN टनल सक्रिय है (जैसे Proton/Mozilla/WireGuard)।</string>
+    <string name="vpn_honest_subtitle">डिफ़ॉल्ट रूप से बंद। WebExtension प्रॉक्सी या बाहरी WireGuard ऐप।</string>
+    <string name="vpn_free_card_title">निःशुल्क मोड (Orbot / Tor + एन्क्रिप्टेड DoH)</string>
+    <string name="vpn_free_card_desc">एन्क्रिप्टेड DoH केवल DNS एन्क्रिप्ट करता है (IP नहीं छिपाता)। निःशुल्क Tor रूटिंग के लिए Orbot प्रारंभ करें।</string>
+    <string name="vpn_orbot_not_running">Orbot इंस्टॉल है पर पोर्ट 127.0.0.1:9050 पर सक्रिय नहीं है।</string>
+    <string name="vpn_orbot_not_installed">Orbot इंस्टॉल नहीं है। नीचे से Orbot (F-Droid) या Proton VPN Free चुनें।</string>
+    <string name="vpn_open_orbot">Orbot खोलें / चालू करें</string>
+    <string name="vpn_wg_title">WireGuard कॉन्फ़िग व हैंडऑफ़</string>
+    <string name="vpn_wg_handoff_note">कोई भी WireGuard .conf आयात व सत्यापित करें और आधिकारिक WireGuard ऐप में खोलें।</string>
+    <string name="vpn_mozilla_honest_note">नोट: Mozilla VPN का निःशुल्क स्तर आधिकारिक फ़ायरफ़ॉक्स व FxA टोकन मांगता है। यहाँ .conf या आधिकारिक ऐप उपयोग करें।</string>
+    <string name="vpn_import_conf">.conf आयात करें</string>
+    <string name="vpn_handoff_wireguard">WireGuard में खोलें</string>
+    <string name="vpn_proxy_title">अपना प्रॉक्सी (BYO Proxy)</string>
+    <string name="vpn_site_rule">प्रति-साइट नियम</string>
+    <string name="vpn_verify_ip">एग्जिट IP सत्यापित करें</string>
+    <string name="vpn_check_now">अभी जाँचें</string>
 </resources>

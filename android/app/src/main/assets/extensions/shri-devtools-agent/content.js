@@ -9,32 +9,224 @@
 (() => {
   "use strict";
 
-  if (window.__SHRI_DEVTOOLS_AGENT_INSTALLED__) return;
-  window.__SHRI_DEVTOOLS_AGENT_INSTALLED__ = true;
+  if (window.__AGNI_CONTENT_V2__) return;
+  window.__AGNI_CONTENT_V2__ = true;
+
+  const MAX_CONSOLE_BUFFER = 250;
+  const consoleBuffer = [];
+  const timers = new Map();
+  const counters = new Map();
 
   let nextNodeId = 1;
-  let nextObjectId = 1;
   const nodeToId = new WeakMap();
   const idToNode = new Map();
-  const remoteObjects = new Map();
+  let selectedEl = null;
+
   let overlayEl = null;
   let overlayLabelEl = null;
-  let inspectMode = "none";
-  let runtimeEnabled = false;
-  let domEnabled = false;
+  let inspectActive = false;
 
-  function emitEvent(method, params) {
+  const GRAYSCALE_STYLE_ID = "__agni_grayscale_style__";
+  const ZOOM_STYLE_ID = "__agni_zoom_style__";
+
+  function safeSendBg(msg) {
     try {
-      browser.runtime.sendMessage({
-        type: "cdp_content_event",
-        tabUrl: location.href,
-        method,
-        params: params || {}
-      });
+      browser.runtime.sendMessage(msg);
     } catch (_) {}
   }
 
-  function getOrAssignNodeId(node) {
+  function formatValue(val, depth = 0) {
+    if (val === null) return "null";
+    if (val === undefined) return "undefined";
+    const t = typeof val;
+    if (t === "string") return depth > 0 ? JSON.stringify(val) : val;
+    if (t === "number" || t === "boolean" || t === "bigint") return String(val);
+    if (t === "symbol") return val.toString();
+    if (t === "function") return `[Function: ${val.name || "anonymous"}]`;
+    if (val instanceof Error) return val.stack || `${val.name}: ${val.message}`;
+    if (val instanceof Node) {
+      if (val.nodeType === Node.ELEMENT_NODE) {
+        const tag = val.tagName.toLowerCase();
+        const id = val.id ? `#${val.id}` : "";
+        const cls =
+          typeof val.className === "string" && val.className.trim()
+            ? "." + val.className.trim().split(/\s+/).slice(0, 3).join(".")
+            : "";
+        return `<${tag}${id}${cls}>`;
+      }
+      return val.nodeName || "[Node]";
+    }
+    if (depth >= 2) return Array.isArray(val) ? `Array(${val.length})` : "[Object]";
+    try {
+      if (Array.isArray(val)) {
+        const items = val.slice(0, 20).map((x) => formatValue(x, depth + 1));
+        return `[${items.join(", ")}${val.length > 20 ? `, …+${val.length - 20}` : ""}]`;
+      }
+      const keys = Object.keys(val).slice(0, 20);
+      const pairs = keys.map((k) => {
+        try {
+          return `${k}: ${formatValue(val[k], depth + 1)}`;
+        } catch (_) {
+          return `${k}: [Unreadable]`;
+        }
+      });
+      return `{${pairs.join(", ")}${Object.keys(val).length > 20 ? ", …" : ""}}`;
+    } catch (_) {
+      return Object.prototype.toString.call(val);
+    }
+  }
+
+  function pushConsole(level, text) {
+    const entry = { level, text, timestamp: Date.now(), url: location.href };
+    consoleBuffer.push(entry);
+    if (consoleBuffer.length > MAX_CONSOLE_BUFFER) consoleBuffer.shift();
+    safeSendBg({ type: "console_event", payload: entry });
+  }
+
+  // Hook console.* methods at document_start so early page logs are never missed
+  ["log", "info", "warn", "error", "debug", "dir", "table"].forEach((level) => {
+    const orig = console[level];
+    if (typeof orig !== "function") return;
+    console[level] = function (...args) {
+      try {
+        const mapped = level === "warn" ? "warn" : level === "error" ? "error" : level === "info" ? "info" : level === "debug" ? "debug" : "log";
+        const text = args.map((a) => formatValue(a, 0)).join(" ");
+        pushConsole(mapped, level === "table" ? `[table] ${text}` : text);
+      } catch (_) {}
+      return orig.apply(this, args);
+    };
+  });
+
+  const origAssert = console.assert;
+  if (typeof origAssert === "function") {
+    console.assert = function (cond, ...args) {
+      if (!cond) pushConsole("error", "Assertion failed: " + args.map((a) => formatValue(a)).join(" "));
+      return origAssert.apply(this, [cond, ...args]);
+    };
+  }
+  const origCount = console.count;
+  if (typeof origCount === "function") {
+    console.count = function (label = "default") {
+      const n = (counters.get(label) || 0) + 1;
+      counters.set(label, n);
+      pushConsole("log", `${label}: ${n}`);
+      return origCount.apply(this, [label]);
+    };
+  }
+  const origTime = console.time;
+  if (typeof origTime === "function") {
+    console.time = function (label = "default") {
+      timers.set(label, performance.now());
+      return origTime.apply(this, [label]);
+    };
+  }
+  const origTimeEnd = console.timeEnd;
+  if (typeof origTimeEnd === "function") {
+    console.timeEnd = function (label = "default") {
+      const start = timers.get(label);
+      if (start != null) {
+        timers.delete(label);
+        pushConsole("log", `${label}: ${(performance.now() - start).toFixed(2)} ms`);
+      }
+      return origTimeEnd.apply(this, [label]);
+    };
+  }
+  const origClear = console.clear;
+  if (typeof origClear === "function") {
+    console.clear = function () {
+      consoleBuffer.length = 0;
+      safeSendBg({ type: "console_event", payload: { level: "clear", text: "", timestamp: Date.now() } });
+      return origClear.apply(this);
+    };
+  }
+
+  window.addEventListener("error", (ev) => {
+    const loc = ev.filename ? ` (${ev.filename}:${ev.lineno || 0}:${ev.colno || 0})` : "";
+    pushConsole("error", `${ev.message || "Uncaught Error"}${loc}`);
+  });
+  window.addEventListener("unhandledrejection", (ev) => {
+    pushConsole("error", `Uncaught (in promise) ${formatValue(ev.reason)}`);
+  });
+
+  // ---------- Live JS REPL ----------
+  function evaluateExpression(rawExpr) {
+    const expr = String(rawExpr || "").trim();
+    if (!expr) return { ok: true, value: "undefined", isError: false };
+    if (expr === "help" || expr === "help()") {
+      return {
+        ok: true,
+        isError: false,
+        value:
+          "Agni Console helpers:\n" +
+          "  $0          — Selected element from Elements tab\n" +
+          "  $(sel)      — document.querySelector(sel)\n" +
+          "  $$(sel)     — Array of document.querySelectorAll(sel)\n" +
+          "  keys(obj)   — Object.keys(obj)\n" +
+          "  values(obj) — Object.values(obj)\n" +
+          "  copy(val)   — Copy value to clipboard\n" +
+          "  inspect(el) — Select & highlight element\n" +
+          "  clear()     — Clear console output"
+      };
+    }
+    if (expr === "clear()") {
+      consoleBuffer.length = 0;
+      return { ok: true, value: "", clearConsole: true, isError: false };
+    }
+
+    const pageWin = window.wrappedJSObject || window;
+    const $0 = selectedEl ? selectedEl.wrappedJSObject || selectedEl : null;
+    const $ = (s) => (pageWin.document || document).querySelector(s);
+    const $$ = (s) => Array.from((pageWin.document || document).querySelectorAll(s));
+    const keys = (o) => Object.keys(o || {});
+    const values = (o) => Object.values(o || {});
+    const copy = (v) => {
+      try {
+        navigator.clipboard && navigator.clipboard.writeText(formatValue(v));
+      } catch (_) {}
+      return "Copied";
+    };
+    const inspect = (el) => {
+      if (el && el.nodeType === 1) {
+        selectedEl = el;
+        highlightElement(el);
+        safeSendBg({ type: "picker_selected", payload: { nodeId: getNodeId(el) } });
+        return formatValue(el);
+      }
+      return "Not an element";
+    };
+
+    try {
+      // Run directly in page window context when available (handles real page globals!)
+      let result;
+      try {
+        const runner = new Function(
+          "$0", "$", "$$", "keys", "values", "copy", "inspect",
+          `with (this) { return (${expr}); }`
+        );
+        result = runner.call(pageWin, $0, $, $$, keys, values, copy, inspect);
+      } catch (syntaxErr) {
+        if (window.wrappedJSObject && typeof pageWin.eval === "function") {
+          result = pageWin.eval(expr);
+        } else {
+          const stmtRunner = new Function(
+            "$0", "$", "$$", "keys", "values", "copy", "inspect",
+            `with (this) { ${expr} }`
+          );
+          result = stmtRunner.call(pageWin, $0, $, $$, keys, values, copy, inspect);
+        }
+      }
+      return { ok: true, isError: false, value: formatValue(result) };
+    } catch (err) {
+      return {
+        ok: true,
+        isError: true,
+        value: err && err.stack ? `${err.name}: ${err.message}\n${err.stack}` : String(err)
+      };
+    }
+  }
+
+  // ---------- DOM Inspector & Box-Model Picker ----------
+  function getNodeId(node) {
     if (!node) return 0;
     if (nodeToId.has(node)) return nodeToId.get(node);
     const id = nextNodeId++;
@@ -43,157 +235,61 @@
     return id;
   }
 
-  function attributesToArray(el) {
-    const arr = [];
-    if (!el || !el.attributes) return arr;
-    for (let i = 0; i < el.attributes.length; i++) {
-      const a = el.attributes[i];
-      arr.push(a.name, a.value);
-    }
-    return arr;
-  }
-
-  function serializeNode(node, depth = 2) {
+  function serializeDomNode(node, depth = 2) {
     if (!node) return null;
-    const nodeId = getOrAssignNodeId(node);
-    const out = {
-      nodeId,
-      backendNodeId: nodeId,
-      nodeType: node.nodeType,
-      nodeName: node.nodeName || "",
-      localName: node.localName || "",
-      nodeValue: node.nodeValue || ""
-    };
-    if (node.nodeType === Node.ELEMENT_NODE) {
-      out.attributes = attributesToArray(node);
-      out.childNodeCount = node.childNodes ? node.childNodes.length : 0;
-    } else if (node.nodeType === Node.DOCUMENT_NODE) {
-      out.documentURL = location.href;
-      out.baseURL = document.baseURI;
-      out.xmlVersion = document.xmlVersion || "1.0";
-      out.childNodeCount = node.childNodes ? node.childNodes.length : 0;
+    const nodeId = getNodeId(node);
+    if (node.nodeType === Node.TEXT_NODE) {
+      const txt = (node.nodeValue || "").trim();
+      if (!txt) return null;
+      return { nodeId, nodeType: 3, tag: "#text", text: txt.slice(0, 120), childCount: 0, children: [] };
     }
-    if (depth > 0 && node.childNodes && node.childNodes.length > 0 && node.nodeName !== "SCRIPT") {
-      const children = [];
-      const limit = Math.min(node.childNodes.length, 200);
-      for (let i = 0; i < limit; i++) {
-        const c = node.childNodes[i];
-        if (c.nodeType === Node.TEXT_NODE && !c.nodeValue.trim()) continue;
-        children.push(serializeNode(c, depth - 1));
-      }
-      out.children = children;
-      out.childNodeCount = children.length;
+    if (node.nodeType === Node.COMMENT_NODE) {
+      return { nodeId, nodeType: 8, tag: "<!--comment-->", text: (node.nodeValue || "").slice(0, 80), childCount: 0, children: [] };
     }
-    return out;
-  }
+    if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_NODE) return null;
 
-  function toRemoteObject(value) {
-    const type = typeof value;
-    if (value === null) return { type: "object", subtype: "null", value: null, description: "null" };
-    if (type === "undefined") return { type: "undefined" };
-    if (type === "string" || type === "number" || type === "boolean") {
-      return { type, value, description: String(value) };
+    const attrs = [];
+    if (node.attributes) {
+      for (let i = 0; i < Math.min(node.attributes.length, 30); i++) {
+        const a = node.attributes[i];
+        attrs.push({ name: a.name, value: a.value });
+      }
     }
-    if (type === "bigint") {
-      return { type: "bigint", unserializableValue: String(value) + "n", description: String(value) + "n" };
-    }
-    const objectId = "shri-obj-" + nextObjectId++;
-    remoteObjects.set(objectId, value);
-    let description = "";
-    try {
-      description = Array.isArray(value)
-        ? `Array(${value.length})`
-        : value instanceof Error
-          ? value.stack || value.message || String(value)
-          : value.constructor && value.constructor.name
-            ? value.constructor.name
-            : "Object";
-    } catch (_) {
-      description = "Object";
+    const rawChildren = Array.from(node.childNodes || []).filter(
+      (c) => c.nodeType !== Node.TEXT_NODE || (c.nodeValue || "").trim().length > 0
+    );
+    const children = [];
+    if (depth > 0 && node.nodeName !== "SCRIPT") {
+      for (const c of rawChildren.slice(0, 120)) {
+        const s = serializeDomNode(c, depth - 1);
+        if (s) children.push(s);
+      }
     }
     return {
-      type,
-      subtype: Array.isArray(value) ? "array" : value instanceof Error ? "error" : value instanceof Node ? "node" : undefined,
-      className: value.constructor ? value.constructor.name : "Object",
-      description,
-      objectId
+      nodeId,
+      nodeType: node.nodeType,
+      tag: node.nodeType === Node.DOCUMENT_NODE ? "#document" : node.tagName.toLowerCase(),
+      idAttr: node.id || "",
+      classAttr: typeof node.className === "string" ? node.className.trim() : "",
+      attrs,
+      childCount: rawChildren.length,
+      children
     };
   }
 
-  // Console & Runtime exception interception (CSP-proof content-script scope)
-  ["log", "info", "warn", "error", "debug"].forEach((level) => {
-    const original = console[level];
-    if (typeof original !== "function") return;
-    console[level] = function (...args) {
-      try {
-        emitEvent("Runtime.consoleAPICalled", {
-          type: level === "warn" ? "warning" : level,
-          args: args.map((a) => toRemoteObject(a)),
-          executionContextId: 1,
-          timestamp: Date.now()
-        });
-      } catch (_) {}
-      return original.apply(this, args);
-    };
-  });
-
-  window.addEventListener("error", (ev) => {
-    emitEvent("Runtime.exceptionThrown", {
-      timestamp: Date.now(),
-      exceptionDetails: {
-        exceptionId: nextObjectId++,
-        text: ev.message || "Uncaught Error",
-        lineNumber: ev.lineno || 0,
-        columnNumber: ev.colno || 0,
-        url: ev.filename || location.href,
-        exception: toRemoteObject(ev.error || ev.message)
-      }
-    });
-  });
-
-  window.addEventListener("unhandledrejection", (ev) => {
-    emitEvent("Runtime.exceptionThrown", {
-      timestamp: Date.now(),
-      exceptionDetails: {
-        exceptionId: nextObjectId++,
-        text: "Uncaught (in promise)",
-        lineNumber: 0,
-        columnNumber: 0,
-        url: location.href,
-        exception: toRemoteObject(ev.reason)
-      }
-    });
-  });
-
-  // Live element box-model highlight overlay
   function ensureOverlay() {
     if (overlayEl && overlayEl.isConnected) return;
     const root = document.documentElement || document.body;
     if (!root) return;
     overlayEl = document.createElement("div");
-    overlayEl.id = "__shri_devtools_overlay__";
-    overlayEl.style.cssText = [
-      "position:fixed",
-      "pointer-events:none",
-      "z-index:2147483647",
-      "border:2px solid #D84315",
-      "background:rgba(255,143,0,0.22)",
-      "box-sizing:border-box",
-      "display:none",
-      "transition:all 60ms linear"
-    ].join(";");
+    overlayEl.id = "__agni_picker_overlay__";
+    overlayEl.style.cssText =
+      "position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #FF8F00;" +
+      "background:rgba(216,67,21,0.22);box-sizing:border-box;display:none;";
     overlayLabelEl = document.createElement("div");
-    overlayLabelEl.style.cssText = [
-      "position:absolute",
-      "top:-22px",
-      "left:0",
-      "background:#1E1412",
-      "color:#FFD54F",
-      "font:600 11px/1.3 monospace",
-      "padding:2px 6px",
-      "border-radius:3px",
-      "white-space:nowrap"
-    ].join(";");
+    overlayLabelEl.style.cssText =
+      "position:absolute;top:-24px;left:0;background:#1A120F;color:#FFD54F;" +
+      "font:600 11px/1.3 monospace;padding:2px 6px;border-radius:4px;white-space:nowrap;";
     overlayEl.appendChild(overlayLabelEl);
     root.appendChild(overlayEl);
   }
@@ -202,380 +298,424 @@
     if (!el || el.nodeType !== Node.ELEMENT_NODE) return;
     ensureOverlay();
     if (!overlayEl) return;
-    const rect = el.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
     overlayEl.style.display = "block";
-    overlayEl.style.left = `${rect.left}px`;
-    overlayEl.style.top = `${rect.top}px`;
-    overlayEl.style.width = `${rect.width}px`;
-    overlayEl.style.height = `${rect.height}px`;
+    overlayEl.style.left = `${r.left}px`;
+    overlayEl.style.top = `${r.top}px`;
+    overlayEl.style.width = `${r.width}px`;
+    overlayEl.style.height = `${r.height}px`;
     const tag = el.tagName.toLowerCase();
     const idPart = el.id ? `#${el.id}` : "";
-    const clsPart = typeof el.className === "string" && el.className.trim()
-      ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".")
-      : "";
-    overlayLabelEl.textContent = `${tag}${idPart}${clsPart} | ${Math.round(rect.width)}×${Math.round(rect.height)}`;
-    overlayLabelEl.style.top = rect.top > 24 ? "-22px" : `${rect.height + 2}px`;
+    const clsPart =
+      typeof el.className === "string" && el.className.trim()
+        ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".")
+        : "";
+    overlayLabelEl.textContent = `${tag}${idPart}${clsPart} • ${Math.round(r.width)}×${Math.round(r.height)}`;
+    overlayLabelEl.style.top = r.top > 26 ? "-24px" : `${r.height + 2}px`;
   }
 
-  function hideHighlight() {
+  function hideOverlay() {
     if (overlayEl) overlayEl.style.display = "none";
   }
 
-  function handleInspectClick(ev) {
-    if (inspectMode !== "searchForNode") return;
+  function onPickerTouch(ev) {
+    if (!inspectActive) return;
     ev.preventDefault();
     ev.stopPropagation();
     const el = ev.target;
-    if (el && el !== overlayEl) {
-      const nodeId = getOrAssignNodeId(el);
+    if (el && el !== overlayEl && el.nodeType === Node.ELEMENT_NODE) {
+      selectedEl = el;
       highlightElement(el);
-      emitEvent("Overlay.inspectNodeRequested", { backendNodeId: nodeId });
+      const id = getNodeId(el);
+      stopPicker();
+      safeSendBg({ type: "picker_selected", payload: { nodeId: id, tag: el.tagName.toLowerCase() } });
     }
-    inspectMode = "none";
-    document.removeEventListener("click", handleInspectClick, true);
-    document.removeEventListener("mousemove", handleInspectMove, true);
   }
 
-  function handleInspectMove(ev) {
-    if (inspectMode !== "searchForNode") return;
-    const el = document.elementFromPoint(ev.clientX, ev.clientY);
-    if (el && el !== overlayEl) highlightElement(el);
+  function startPicker() {
+    inspectActive = true;
+    document.addEventListener("click", onPickerTouch, true);
+    ensureOverlay();
   }
 
-  // Accessibility: Grayscale High-Contrast & Reader Mode CSS injection
-  const GRAYSCALE_STYLE_ID = "__shri_grayscale_style__";
-  const READER_STYLE_ID = "__shri_reader_style__";
+  function stopPicker() {
+    inspectActive = false;
+    document.removeEventListener("click", onPickerTouch, true);
+  }
 
-  function setGrayscale(enabled) {
+  function getStylesForNode(nodeId) {
+    const el = idToNode.get(Number(nodeId)) || selectedEl || document.documentElement;
+    if (!el || el.nodeType !== Node.ELEMENT_NODE) return { ok: false, error: "Element not found" };
+    selectedEl = el;
+    const inlineCss = el.style ? el.style.cssText : "";
+    const matched = [];
+    let skippedCrossOrigin = 0;
+    try {
+      for (const sheet of Array.from(document.styleSheets || [])) {
+        let rules;
+        try {
+          rules = sheet.cssRules;
+        } catch (_) {
+          skippedCrossOrigin++;
+          continue;
+        }
+        for (const rule of Array.from(rules || [])) {
+          if (rule.selectorText) {
+            try {
+              if (el.matches(rule.selectorText)) {
+                matched.push({ selector: rule.selectorText, cssText: rule.style ? rule.style.cssText : "" });
+              }
+            } catch (_) {}
+          }
+          if (matched.length >= 40) break;
+        }
+      }
+    } catch (_) {}
+
+    const cs = getComputedStyle(el);
+    const computed = [];
+    for (let i = 0; i < cs.length; i++) {
+      const prop = cs[i];
+      const val = cs.getPropertyValue(prop);
+      if (val) computed.push({ name: prop, value: val });
+    }
+    return {
+      ok: true,
+      nodeId: getNodeId(el),
+      tag: el.tagName.toLowerCase(),
+      selector: buildCssSelector(el),
+      xpath: buildXPath(el),
+      outerHTML: (el.outerHTML || "").slice(0, 8000),
+      textContent: (el.textContent || "").slice(0, 2000),
+      inlineCss,
+      matched,
+      skippedCrossOrigin,
+      computed: computed.slice(0, 220)
+    };
+  }
+
+  function buildCssSelector(el) {
+    if (el.id) return `#${el.id}`;
+    const parts = [];
+    let cur = el;
+    while (cur && cur.nodeType === 1 && parts.length < 5) {
+      let part = cur.tagName.toLowerCase();
+      if (cur.id) { parts.unshift(`#${cur.id}`); break; }
+      if (typeof cur.className === "string" && cur.className.trim()) {
+        part += "." + cur.className.trim().split(/\s+/).slice(0, 2).join(".");
+      }
+      parts.unshift(part);
+      cur = cur.parentElement;
+    }
+    return parts.join(" > ");
+  }
+
+  function buildXPath(el) {
+    if (el.id) return `//*[@id="${el.id}"]`;
+    const parts = [];
+    let cur = el;
+    while (cur && cur.nodeType === 1 && parts.length < 6) {
+      let idx = 1;
+      let sib = cur.previousElementSibling;
+      while (sib) { if (sib.tagName === cur.tagName) idx++; sib = sib.previousElementSibling; }
+      parts.unshift(`${cur.tagName.toLowerCase()}[${idx}]`);
+      cur = cur.parentElement;
+    }
+    return "/" + parts.join("/");
+  }
+
+  // ---------- Sources ----------
+  function listSources() {
+    const items = [];
+    items.push({ kind: "html", title: "Document (outerHTML)", url: location.href, origin: location.origin, inline: true });
+    Array.from(document.querySelectorAll("script")).forEach((s, i) => {
+      if (s.src) {
+        let origin = location.origin;
+        try { origin = new URL(s.src).origin; } catch (_) {}
+        items.push({ kind: "js", title: s.src.split("/").pop() || `script-${i}.js`, url: s.src, origin, inline: false });
+      } else if ((s.textContent || "").trim()) {
+        items.push({ kind: "js", title: `inline-script-${i + 1}.js`, url: `inline://script/${i}`, origin: location.origin, inline: true, idx: i });
+      }
+    });
+    Array.from(document.querySelectorAll('link[rel="stylesheet"]')).forEach((l, i) => {
+      if (l.href) {
+        let origin = location.origin;
+        try { origin = new URL(l.href).origin; } catch (_) {}
+        items.push({ kind: "css", title: l.href.split("/").pop() || `style-${i}.css`, url: l.href, origin, inline: false });
+      }
+    });
+    Array.from(document.querySelectorAll("style")).forEach((st, i) => {
+      if ((st.textContent || "").trim()) {
+        items.push({ kind: "css", title: `inline-style-${i + 1}.css`, url: `inline://style/${i}`, origin: location.origin, inline: true, idx: i });
+      }
+    });
+    return { ok: true, items: items.slice(0, 120) };
+  }
+
+  async function readSourceContent(payload) {
+    const url = String(payload.url || "");
+    if (url === location.href || payload.kind === "html") {
+      return { ok: true, content: (document.documentElement.outerHTML || "").slice(0, 200000) };
+    }
+    if (url.startsWith("inline://script/")) {
+      const idx = Number(url.split("/").pop());
+      const scripts = Array.from(document.querySelectorAll("script")).filter((s) => !s.src && (s.textContent || "").trim());
+      return { ok: true, content: (scripts[idx] ? scripts[idx].textContent : "").slice(0, 200000) };
+    }
+    if (url.startsWith("inline://style/")) {
+      const idx = Number(url.split("/").pop());
+      const styles = Array.from(document.querySelectorAll("style")).filter((s) => (s.textContent || "").trim());
+      return { ok: true, content: (styles[idx] ? styles[idx].textContent : "").slice(0, 200000) };
+    }
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) return { ok: false, error: `HTTP ${resp.status}` };
+      const text = await resp.text();
+      return { ok: true, content: text.slice(0, 200000) };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : "CORS or network error" };
+    }
+  }
+
+  // ---------- Zoom, Grayscale, Offline Reader Mode ----------
+  function applyZoom(factor, forceZoom) {
+    const clamped = Math.max(0.5, Math.min(3.0, Number(factor) || 1.0));
+    try {
+      document.documentElement.style.zoom = String(clamped);
+      let st = document.getElementById(ZOOM_STYLE_ID);
+      if (clamped !== 1.0 && getComputedStyle(document.documentElement).zoom === "1") {
+        // Fallback for pages where CSS zoom isn't honored
+        if (!st) {
+          st = document.createElement("style");
+          st.id = ZOOM_STYLE_ID;
+          (document.head || document.documentElement).appendChild(st);
+        }
+        st.textContent = `body { transform: scale(${clamped}); transform-origin: 0 0; width: ${100 / clamped}% !important; }`;
+      } else if (st) {
+        st.remove();
+      }
+      if (forceZoom) {
+        const vp = document.querySelector('meta[name="viewport"]');
+        if (vp) {
+          vp.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes");
+        }
+      }
+    } catch (_) {}
+  }
+
+  function applyGrayscale(enabled, eInkMode = false) {
     let style = document.getElementById(GRAYSCALE_STYLE_ID);
     if (enabled) {
       if (!style) {
         style = document.createElement("style");
         style.id = GRAYSCALE_STYLE_ID;
-        style.textContent = "html { filter: grayscale(100%) contrast(1.18) !important; }";
         (document.head || document.documentElement).appendChild(style);
       }
+      style.textContent = eInkMode
+        ? "html { filter: grayscale(100%) contrast(1.42) brightness(1.04) !important; background: #FFFFFF !important; }"
+        : "html { filter: grayscale(100%) contrast(1.25) !important; }";
     } else if (style) {
       style.remove();
     }
   }
 
-  function setReaderMode(enabled) {
-    let style = document.getElementById(READER_STYLE_ID);
-    if (enabled) {
-      if (!style) {
-        style = document.createElement("style");
-        style.id = READER_STYLE_ID;
-        style.textContent = `
-          body {
-            max-width: 74ch !important;
-            margin: 0 auto !important;
-            padding: 28px 20px 64px !important;
-            font-family: 'Noto Serif Devanagari', Georgia, serif !important;
-            font-size: 1.08rem !important;
-            line-height: 1.82 !important;
-            background: #FFFBF2 !important;
-            color: #1F1714 !important;
-          }
-          nav, aside, footer, header .ads, [role="banner"] nav, .ad, .ads, .sidebar {
-            display: none !important;
-          }
-          img, video, svg { max-width: 100% !important; height: auto !important; }
-          a { color: #B71C1C !important; text-decoration: underline !important; }
-        `;
-        (document.head || document.documentElement).appendChild(style);
+  function sanitizeArticleHtml(rawHtml) {
+    const doc = new DOMParser().parseFromString(rawHtml || "", "text/html");
+    doc.querySelectorAll("script, iframe, object, embed, style, link, noscript").forEach((el) => el.remove());
+    doc.querySelectorAll("*").forEach((el) => {
+      for (const attr of Array.from(el.attributes || [])) {
+        const n = attr.name.toLowerCase();
+        const v = (attr.value || "").trim().toLowerCase();
+        if (n.startsWith("on") || ((n === "href" || n === "src") && v.startsWith("javascript:"))) {
+          el.removeAttribute(attr.name);
+        }
       }
-    } else if (style) {
-      style.remove();
+    });
+    return doc.body ? doc.body.innerHTML : "";
+  }
+
+  function extractReaderArticle() {
+    if (typeof Readability !== "function") {
+      return { ok: false, error: "Readability engine unavailable" };
+    }
+    try {
+      const clone = document.cloneNode(true);
+      const article = new Readability(clone).parse();
+      if (!article || !article.content || (article.textContent || "").trim().length < 180) {
+        return { ok: false, error: "This page does not look like an article." };
+      }
+      const words = (article.textContent || "").trim().split(/\s+/).length;
+      const mins = Math.max(1, Math.round(words / 200));
+      return {
+        ok: true,
+        title: article.title || document.title || "Article",
+        byline: article.byline || "",
+        siteName: article.siteName || location.hostname,
+        excerpt: article.excerpt || "",
+        readingTimeMinutes: mins,
+        contentHtml: sanitizeArticleHtml(article.content),
+        textContent: (article.textContent || "").trim()
+      };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : "Could not parse article" };
     }
   }
 
-  function getBoxModelFor(el) {
-    const r = el.getBoundingClientRect();
-    const cs = getComputedStyle(el);
-    const px = (v) => parseFloat(v) || 0;
-    const pT = px(cs.paddingTop), pR = px(cs.paddingRight), pB = px(cs.paddingBottom), pL = px(cs.paddingLeft);
-    const bT = px(cs.borderTopWidth), bR = px(cs.borderRightWidth), bB = px(cs.borderBottomWidth), bL = px(cs.borderLeftWidth);
-    const mT = px(cs.marginTop), mR = px(cs.marginRight), mB = px(cs.marginBottom), mL = px(cs.marginLeft);
-    const quad = (l, t, right, b) => [l, t, right, t, right, b, l, b];
+  // ---------- Storage ----------
+  async function getStorageAll() {
+    const readStore = (s) => {
+      const out = [];
+      try {
+        for (let i = 0; i < s.length; i++) {
+          const k = s.key(i);
+          out.push({ key: k, value: s.getItem(k) || "" });
+        }
+      } catch (_) {}
+      return out;
+    };
+    let idbNames = [];
+    try {
+      if (indexedDB && typeof indexedDB.databases === "function") {
+        const dbs = await indexedDB.databases();
+        idbNames = (dbs || []).map((d) => d.name || "(unnamed)");
+      }
+    } catch (_) {}
+    let cacheNames = [];
+    try {
+      if (window.caches && typeof caches.keys === "function") {
+        cacheNames = await caches.keys();
+      }
+    } catch (_) {}
     return {
-      model: {
-        content: quad(r.left + bL + pL, r.top + bT + pT, r.right - bR - pR, r.bottom - bB - pB),
-        padding: quad(r.left + bL, r.top + bT, r.right - bR, r.bottom - bB),
-        border: quad(r.left, r.top, r.right, r.bottom),
-        margin: quad(r.left - mL, r.top - mT, r.right + mR, r.bottom + mB),
-        width: Math.round(r.width),
-        height: Math.round(r.height)
-      }
+      ok: true,
+      url: location.href,
+      localStorage: readStore(localStorage),
+      sessionStorage: readStore(sessionStorage),
+      indexedDB: idbNames,
+      caches: cacheNames
     };
   }
 
-  function getStorageEntries(storage) {
-    const entries = [];
-    try {
-      for (let i = 0; i < storage.length; i++) {
-        const k = storage.key(i);
-        entries.push([k, storage.getItem(k) || ""]);
-      }
-    } catch (_) {}
-    return entries;
-  }
-
-  function handleCdpCommand(method, params = {}) {
-    switch (method) {
-      case "Runtime.enable":
-        runtimeEnabled = true;
-        emitEvent("Runtime.executionContextCreated", {
-          context: { id: 1, origin: location.origin, name: "page" }
-        });
-        return {};
-      case "Runtime.evaluate": {
-        try {
-          const val = (0, eval)(String(params.expression || ""));
-          return { result: toRemoteObject(val) };
-        } catch (err) {
-          return {
-            result: toRemoteObject(err),
-            exceptionDetails: {
-              exceptionId: nextObjectId++,
-              text: err && err.message ? err.message : String(err),
-              lineNumber: 0,
-              columnNumber: 0,
-              exception: toRemoteObject(err)
-            }
-          };
-        }
-      }
-      case "Runtime.getProperties": {
-        const target = remoteObjects.get(params.objectId);
-        if (!target || (typeof target !== "object" && typeof target !== "function")) {
-          return { result: [] };
-        }
-        const names = Object.getOwnPropertyNames(target).slice(0, 100);
-        return {
-          result: names.map((name) => {
-            try {
-              return { name, value: toRemoteObject(target[name]), writable: true, configurable: true, enumerable: true };
-            } catch (e) {
-              return { name, value: { type: "undefined" }, writable: false, configurable: false, enumerable: false };
-            }
-          })
-        };
-      }
-      case "DOM.enable":
-        domEnabled = true;
-        return {};
-      case "DOM.getDocument":
-        return { root: serializeNode(document, typeof params.depth === "number" ? params.depth : 2) };
-      case "DOM.requestChildNodes": {
-        const node = idToNode.get(params.nodeId);
-        if (node) {
-          emitEvent("DOM.setChildNodes", {
-            parentId: params.nodeId,
-            nodes: Array.from(node.childNodes || []).slice(0, 200).map((c) => serializeNode(c, 1))
-          });
-        }
-        return {};
-      }
-      case "DOM.querySelector": {
-        const root = idToNode.get(params.nodeId) || document;
-        const found = root.querySelector ? root.querySelector(params.selector) : null;
-        return { nodeId: found ? getOrAssignNodeId(found) : 0 };
-      }
-      case "DOM.querySelectorAll": {
-        const root = idToNode.get(params.nodeId) || document;
-        const list = root.querySelectorAll ? Array.from(root.querySelectorAll(params.selector)) : [];
-        return { nodeIds: list.slice(0, 250).map((n) => getOrAssignNodeId(n)) };
-      }
-      case "DOM.getOuterHTML": {
-        const node = idToNode.get(params.nodeId) || document.documentElement;
-        return { outerHTML: node ? (node.outerHTML || node.nodeValue || "") : "" };
-      }
-      case "DOM.setOuterHTML": {
-        const node = idToNode.get(params.nodeId);
-        if (node && typeof params.outerHTML === "string") node.outerHTML = params.outerHTML;
-        return {};
-      }
-      case "DOM.setAttributeValue": {
-        const el = idToNode.get(params.nodeId);
-        if (el && el.setAttribute) el.setAttribute(params.name, params.value);
-        return {};
-      }
-      case "DOM.removeAttribute": {
-        const el = idToNode.get(params.nodeId);
-        if (el && el.removeAttribute) el.removeAttribute(params.name);
-        return {};
-      }
-      case "DOM.removeNode": {
-        const node = idToNode.get(params.nodeId);
-        if (node && node.parentNode) node.parentNode.removeChild(node);
-        return {};
-      }
-      case "DOM.getBoxModel": {
-        const el = idToNode.get(params.nodeId || params.backendNodeId);
-        return el && el.nodeType === Node.ELEMENT_NODE ? getBoxModelFor(el) : { model: {} };
-      }
-      case "DOM.getNodeForLocation": {
-        const el = document.elementFromPoint(params.x || 0, params.y || 0);
-        const nodeId = el ? getOrAssignNodeId(el) : 0;
-        return { backendNodeId: nodeId, frameId: "0", nodeId };
-      }
-      case "CSS.enable":
-        return {};
-      case "CSS.getComputedStyleForNode": {
-        const el = idToNode.get(params.nodeId);
-        if (!el || el.nodeType !== Node.ELEMENT_NODE) return { computedStyle: [] };
-        const cs = getComputedStyle(el);
-        const computedStyle = [];
-        for (let i = 0; i < cs.length; i++) {
-          const name = cs[i];
-          computedStyle.push({ name, value: cs.getPropertyValue(name) });
-        }
-        return { computedStyle };
-      }
-      case "CSS.getInlineStylesForNode": {
-        const el = idToNode.get(params.nodeId);
-        const cssText = el && el.style ? el.style.cssText : "";
-        return { inlineStyle: { cssText, cssProperties: [] } };
-      }
-      case "CSS.getMatchedStylesForNode": {
-        const el = idToNode.get(params.nodeId);
-        const cssText = el && el.style ? el.style.cssText : "";
-        return { inlineStyle: { cssText, cssProperties: [] }, matchedCSSRules: [] };
-      }
-      case "CSS.setStyleTexts": {
-        const edits = Array.isArray(params.edits) ? params.edits : [];
-        return { styles: edits.map((e) => ({ cssText: e.text || "", cssProperties: [] })) };
-      }
-      case "Overlay.enable":
-        return {};
-      case "Overlay.highlightNode": {
-        const el = idToNode.get(params.nodeId || params.backendNodeId);
-        if (el) highlightElement(el);
-        return {};
-      }
-      case "Overlay.hideHighlight":
-        hideHighlight();
-        return {};
-      case "Overlay.setInspectMode": {
-        inspectMode = params.mode || "none";
-        if (inspectMode === "searchForNode") {
-          document.addEventListener("click", handleInspectClick, true);
-          document.addEventListener("mousemove", handleInspectMove, true);
-        } else {
-          document.removeEventListener("click", handleInspectClick, true);
-          document.removeEventListener("mousemove", handleInspectMove, true);
-          hideHighlight();
-        }
-        return {};
-      }
-      case "Page.enable":
-        return {};
-      case "Page.getFrameTree":
-        return {
-          frameTree: {
-            frame: {
-              id: "0",
-              loaderId: "shri-loader-0",
-              url: location.href,
-              securityOrigin: location.origin,
-              mimeType: document.contentType || "text/html"
-            },
-            resources: []
-          }
-        };
-      case "Page.getResourceTree":
-        return {
-          frameTree: {
-            frame: {
-              id: "0",
-              loaderId: "shri-loader-0",
-              url: location.href,
-              securityOrigin: location.origin,
-              mimeType: document.contentType || "text/html"
-            },
-            resources: []
-          }
-        };
-      case "Page.reload":
-        location.reload();
-        return {};
-      case "Page.navigate":
-        if (params.url) location.href = params.url;
-        return { frameId: "0", loaderId: "shri-loader-0" };
-      case "DOMStorage.enable":
-        return {};
-      case "DOMStorage.getDOMStorageItems": {
-        const isLocal = params.storageId && params.storageId.isLocalStorage;
-        return { entries: getStorageEntries(isLocal ? localStorage : sessionStorage) };
-      }
-      case "DOMStorage.setDOMStorageItem": {
-        const storage = params.storageId && params.storageId.isLocalStorage ? localStorage : sessionStorage;
-        storage.setItem(params.key, params.value);
-        return {};
-      }
-      case "DOMStorage.removeDOMStorageItem": {
-        const storage = params.storageId && params.storageId.isLocalStorage ? localStorage : sessionStorage;
-        storage.removeItem(params.key);
-        return {};
-      }
-      case "DOMStorage.clear": {
-        const storage = params.storageId && params.storageId.isLocalStorage ? localStorage : sessionStorage;
-        storage.clear();
-        return {};
-      }
-      case "Shri.setGrayscale":
-        setGrayscale(Boolean(params.enabled));
-        return { enabled: Boolean(params.enabled) };
-      case "Shri.setReaderMode":
-        setReaderMode(Boolean(params.enabled));
-        return { enabled: Boolean(params.enabled) };
-      default:
-        return {};
-    }
-  }
-
+  // ---------- Command Router ----------
   browser.runtime.onMessage.addListener((msg) => {
-    if (!msg || typeof msg !== "object") return undefined;
-    if (msg.type === "cdp_content_command") {
-      try {
-        const result = handleCdpCommand(msg.method, msg.params || {});
-        return Promise.resolve({ result });
-      } catch (err) {
-        return Promise.resolve({ error: err && err.message ? err.message : String(err) });
+    if (!msg || typeof msg !== "object" || msg.type !== "agni_content_cmd") return undefined;
+    const { cmd, payload = {} } = msg;
+    switch (cmd) {
+      case "eval":
+        return Promise.resolve(evaluateExpression(payload.expression));
+      case "console_history":
+        return Promise.resolve({ ok: true, entries: consoleBuffer.slice() });
+      case "dom_tree":
+        return Promise.resolve({ ok: true, root: serializeDomNode(document.documentElement || document, 2) });
+      case "dom_children": {
+        const n = idToNode.get(Number(payload.nodeId));
+        if (!n) return Promise.resolve({ ok: false, children: [] });
+        const kids = Array.from(n.childNodes || [])
+          .map((c) => serializeDomNode(c, 1))
+          .filter(Boolean);
+        return Promise.resolve({ ok: true, children: kids });
       }
-    }
-    if (msg.type === "shri_browser_action") {
-      if (msg.action === "grayscale") setGrayscale(msg.enabled);
-      if (msg.action === "reader") setReaderMode(msg.enabled);
-      if (msg.action === "extract_blob" && msg.value) {
-        return fetch(String(msg.value))
-          .then((res) => {
-            if (!res.ok) throw new Error("HTTP " + res.status);
-            return res.blob();
+      case "dom_inspect_start":
+        startPicker();
+        return Promise.resolve({ ok: true });
+      case "dom_inspect_stop":
+        stopPicker();
+        hideOverlay();
+        return Promise.resolve({ ok: true });
+      case "dom_styles":
+        return Promise.resolve(getStylesForNode(payload.nodeId));
+      case "dom_edit_style": {
+        const el = idToNode.get(Number(payload.nodeId)) || selectedEl;
+        if (el && el.style) el.style.cssText = String(payload.cssText || "");
+        return Promise.resolve({ ok: Boolean(el) });
+      }
+      case "dom_edit_attr": {
+        const el = idToNode.get(Number(payload.nodeId)) || selectedEl;
+        if (el && el.setAttribute && payload.name) el.setAttribute(payload.name, String(payload.value || ""));
+        return Promise.resolve({ ok: Boolean(el) });
+      }
+      case "dom_edit_text": {
+        const el = idToNode.get(Number(payload.nodeId)) || selectedEl;
+        if (el) el.textContent = String(payload.text || "");
+        return Promise.resolve({ ok: Boolean(el) });
+      }
+      case "dom_delete_node": {
+        const el = idToNode.get(Number(payload.nodeId)) || selectedEl;
+        if (el && el.parentNode) {
+          el.parentNode.removeChild(el);
+          if (selectedEl === el) selectedEl = null;
+          hideOverlay();
+        }
+        return Promise.resolve({ ok: Boolean(el) });
+      }
+      case "sources_list":
+        return Promise.resolve(listSources());
+      case "sources_read":
+        return readSourceContent(payload);
+      case "storage_get":
+        return getStorageAll();
+      case "storage_set": {
+        try {
+          const s = payload.scope === "session" ? sessionStorage : localStorage;
+          s.setItem(String(payload.key || ""), String(payload.value || ""));
+          return Promise.resolve({ ok: true });
+        } catch (err) {
+          return Promise.resolve({ ok: false, error: err.message });
+        }
+      }
+      case "storage_delete": {
+        try {
+          const s = payload.scope === "session" ? sessionStorage : localStorage;
+          s.removeItem(String(payload.key || ""));
+          return Promise.resolve({ ok: true });
+        } catch (err) {
+          return Promise.resolve({ ok: false, error: err.message });
+        }
+      }
+      case "storage_clear": {
+        try {
+          const s = payload.scope === "session" ? sessionStorage : localStorage;
+          s.clear();
+          return Promise.resolve({ ok: true });
+        } catch (err) {
+          return Promise.resolve({ ok: false, error: err.message });
+        }
+      }
+      case "set_zoom":
+        applyZoom(payload.factor, payload.forceZoom);
+        return Promise.resolve({ ok: true });
+      case "set_grayscale":
+        applyGrayscale(Boolean(payload.enabled), Boolean(payload.eInkMode));
+        return Promise.resolve({ ok: true });
+      case "extract_reader":
+        return Promise.resolve(extractReaderArticle());
+      case "extract_blob":
+        if (!payload.blobUrl) return Promise.resolve({ ok: false, error: "Empty blob URL" });
+        return fetch(String(payload.blobUrl))
+          .then((r) => {
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.blob();
           })
           .then((blob) => new Promise((resolve, reject) => {
-            if (blob.size > 20 * 1024 * 1024) {
-              reject(new Error("Blob exceeds 20 MB limit"));
-              return;
-            }
+            if (blob.size > 20 * 1024 * 1024) { reject(new Error("Blob exceeds 20 MB limit")); return; }
             const reader = new FileReader();
             reader.onloadend = () => resolve({ ok: true, dataUrl: String(reader.result || ""), mimeType: blob.type || "" });
             reader.onerror = () => reject(new Error("Blob read failed"));
             reader.readAsDataURL(blob);
           }))
           .catch((err) => ({ ok: false, error: err && err.message ? err.message : "Blob blocked" }));
+      case "self_test": {
+        const res = evaluateExpression("2+2");
+        const domCount = document.querySelectorAll("*").length;
+        return Promise.resolve({
+          ok: true,
+          evalOk: res.ok && !res.isError && res.value === "4",
+          evalVal: res.value,
+          domCount
+        });
       }
-      return Promise.resolve({ ok: true });
+      default:
+        return Promise.resolve({ ok: false, error: `Unknown command: ${cmd}` });
     }
-    return undefined;
   });
-
-  // Notify native bridge if DOM is ready
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      if (runtimeEnabled) emitEvent("Page.domContentEventFired", { timestamp: performance.now() / 1000 });
-      if (domEnabled) emitEvent("DOM.documentUpdated", {});
-    });
-  }
 })();

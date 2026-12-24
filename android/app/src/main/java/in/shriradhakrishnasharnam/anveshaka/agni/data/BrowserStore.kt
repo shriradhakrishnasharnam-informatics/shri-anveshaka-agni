@@ -33,6 +33,12 @@ class BrowserStore(context: Context) {
     private val _downloads = MutableStateFlow(loadDownloads())
     val downloads: StateFlow<List<DownloadItem>> = _downloads.asStateFlow()
 
+    private val _domainZoom = MutableStateFlow(loadIntMap("domain_zoom_json"))
+    val domainZoom: StateFlow<Map<String, Int>> = _domainZoom.asStateFlow()
+
+    private val _vpnSiteRules = MutableStateFlow(loadSiteVpnRules())
+    val vpnSiteRules: StateFlow<Map<String, SiteVpnRule>> = _vpnSiteRules.asStateFlow()
+
     private fun loadSettings(): BrowserSettings = BrowserSettings(
         searchEngine = SearchEngine.fromId(prefs.getString("search_engine", "ddg").orEmpty()),
         customSearchUrl = prefs.getString("custom_search_url", "https://duckduckgo.com/?q=%s")
@@ -42,19 +48,44 @@ class BrowserStore(context: Context) {
         ),
         httpsOnly = prefs.getBoolean("https_only", true),
         dohMode = DoHMode.fromId(prefs.getString("doh_mode", "increased").orEmpty()),
+        dohPreset = DoHPreset.fromId(prefs.getString("doh_preset", "quad9").orEmpty()),
         dohUri = prefs.getString("doh_uri", "https://dns.quad9.net/dns-query")
             ?: "https://dns.quad9.net/dns-query",
         webRtcHardening = prefs.getBoolean("webrtc_hardening", true),
         globalDesktopMode = prefs.getBoolean("global_desktop_mode", false),
         grayscaleMode = prefs.getBoolean("grayscale_mode", false),
+        eInkContrastMode = prefs.getBoolean("eink_contrast_mode", false),
+        forceEnableZoom = prefs.getBoolean("force_enable_zoom", true),
         readerModeDefault = prefs.getBoolean("reader_mode_default", false),
-        defaultZoomPercent = prefs.getInt("default_zoom_percent", 100),
-        themeMode = ThemeMode.fromId(prefs.getString("theme_mode", "system").orEmpty()),
+        readerTheme = ReaderTheme.fromId(prefs.getString("reader_theme", "sepia").orEmpty()),
+        readerFont = ReaderFont.fromId(prefs.getString("reader_font", "devanagari").orEmpty()),
+        readerFontSizeSp = prefs.getInt("reader_font_size", 18).coerceIn(13, 30),
+        readerLineHeightMultiplier = prefs.getFloat("reader_line_height", 1.65f).coerceIn(1.2f, 2.2f),
+        readerMaxWidthDp = prefs.getInt("reader_max_width", 720).coerceIn(420, 1080),
+        defaultZoomPercent = prefs.getInt("default_zoom_percent", 100).coerceIn(50, 300),
+        themeMode = ThemeMode.fromId(prefs.getString("theme_mode", "dark").orEmpty()),
         remoteDebuggingEnabled = prefs.getBoolean("remote_debugging_enabled", false),
+        deleteOnQuit = prefs.getBoolean("delete_on_quit", false),
         languageTag = prefs.getString("language_tag", "en") ?: "en",
+        showQuickLinks = prefs.getBoolean("show_quick_links", true),
+        homepageUrl = prefs.getString("homepage_url", BrowserTabState.ABOUT_HOME) ?: BrowserTabState.ABOUT_HOME,
         tabBarBgImagePath = prefs.getString("tab_bar_bg_image_path", null)?.takeIf { it.isNotBlank() },
         tabBarBgVersion = prefs.getLong("tab_bar_bg_version", 0L),
-        tabBarBgDimAlpha = prefs.getFloat("tab_bar_bg_dim_alpha", 0.45f).coerceIn(0f, 0.90f)
+        tabBarBgDimAlpha = prefs.getFloat("tab_bar_bg_dim_alpha", 0.45f).coerceIn(0f, 0.90f),
+        homePhotoPath = prefs.getString("home_photo_path", null)?.takeIf { it.isNotBlank() },
+        homePhotoVersion = prefs.getLong("home_photo_version", 0L),
+        homePhotoScale = HomepagePhotoScale.fromId(prefs.getString("home_photo_scale", "fit").orEmpty()),
+        homePhotoStyle = HomepagePhotoStyle.fromId(prefs.getString("home_photo_style", "rounded").orEmpty()),
+        homePhotoDimAlpha = prefs.getFloat("home_photo_dim_alpha", 0f).coerceIn(0f, 0.80f),
+        homePhotoSyncGrayscale = prefs.getBoolean("home_photo_sync_gray", true),
+        vpnEnabled = prefs.getBoolean("vpn_enabled", false),
+        vpnMode = VpnMode.fromId(prefs.getString("vpn_mode", "off").orEmpty()),
+        vpnPreset = VpnProviderPreset.fromId(prefs.getString("vpn_preset", "orbot").orEmpty()),
+        proxyProtocol = ProxyProtocol.fromId(prefs.getString("proxy_protocol", "socks").orEmpty()),
+        proxyHost = prefs.getString("proxy_host", "") ?: "",
+        proxyPort = prefs.getInt("proxy_port", 0),
+        proxyUsername = prefs.getString("proxy_username", "") ?: "",
+        proxyDns = prefs.getBoolean("proxy_dns", true)
     )
 
     fun updateSettings(transform: (BrowserSettings) -> BrowserSettings) {
@@ -66,19 +97,95 @@ class BrowserStore(context: Context) {
             .putString("tracking_protection", next.trackingProtection.id)
             .putBoolean("https_only", next.httpsOnly)
             .putString("doh_mode", next.dohMode.id)
+            .putString("doh_preset", next.dohPreset.id)
             .putString("doh_uri", next.dohUri)
             .putBoolean("webrtc_hardening", next.webRtcHardening)
             .putBoolean("global_desktop_mode", next.globalDesktopMode)
             .putBoolean("grayscale_mode", next.grayscaleMode)
+            .putBoolean("eink_contrast_mode", next.eInkContrastMode)
+            .putBoolean("force_enable_zoom", next.forceEnableZoom)
             .putBoolean("reader_mode_default", next.readerModeDefault)
-            .putInt("default_zoom_percent", next.defaultZoomPercent)
+            .putString("reader_theme", next.readerTheme.id)
+            .putString("reader_font", next.readerFont.id)
+            .putInt("reader_font_size", next.readerFontSizeSp.coerceIn(13, 30))
+            .putFloat("reader_line_height", next.readerLineHeightMultiplier.coerceIn(1.2f, 2.2f))
+            .putInt("reader_max_width", next.readerMaxWidthDp.coerceIn(420, 1080))
+            .putInt("default_zoom_percent", next.defaultZoomPercent.coerceIn(50, 300))
             .putString("theme_mode", next.themeMode.id)
             .putBoolean("remote_debugging_enabled", next.remoteDebuggingEnabled)
+            .putBoolean("delete_on_quit", next.deleteOnQuit)
             .putString("language_tag", next.languageTag)
+            .putBoolean("show_quick_links", next.showQuickLinks)
+            .putString("homepage_url", next.homepageUrl)
             .putString("tab_bar_bg_image_path", next.tabBarBgImagePath)
             .putLong("tab_bar_bg_version", next.tabBarBgVersion)
             .putFloat("tab_bar_bg_dim_alpha", next.tabBarBgDimAlpha.coerceIn(0f, 0.90f))
+            .putString("home_photo_path", next.homePhotoPath)
+            .putLong("home_photo_version", next.homePhotoVersion)
+            .putString("home_photo_scale", next.homePhotoScale.id)
+            .putString("home_photo_style", next.homePhotoStyle.id)
+            .putFloat("home_photo_dim_alpha", next.homePhotoDimAlpha.coerceIn(0f, 0.80f))
+            .putBoolean("home_photo_sync_gray", next.homePhotoSyncGrayscale)
+            .putBoolean("vpn_enabled", next.vpnEnabled)
+            .putString("vpn_mode", next.vpnMode.id)
+            .putString("vpn_preset", next.vpnPreset.id)
+            .putString("proxy_protocol", next.proxyProtocol.id)
+            .putString("proxy_host", next.proxyHost)
+            .putInt("proxy_port", next.proxyPort)
+            .putString("proxy_username", next.proxyUsername)
+            .putBoolean("proxy_dns", next.proxyDns)
             .apply()
+    }
+
+    // Per-domain zoom persistence
+    fun setDomainZoom(host: String, percent: Int) {
+        val clean = host.trim().lowercase()
+        if (clean.isBlank()) return
+        val next = _domainZoom.value.toMutableMap()
+        if (percent == _settings.value.defaultZoomPercent) next.remove(clean)
+        else next[clean] = percent.coerceIn(50, 300)
+        _domainZoom.value = next
+        val obj = JSONObject()
+        next.forEach { (k, v) -> obj.put(k, v) }
+        prefs.edit().putString("domain_zoom_json", obj.toString()).apply()
+    }
+
+    fun getDomainZoom(host: String): Int =
+        _domainZoom.value[host.trim().lowercase()] ?: _settings.value.defaultZoomPercent
+
+    // Per-domain VPN rules
+    fun setVpnSiteRule(host: String, rule: SiteVpnRule) {
+        val clean = host.trim().lowercase()
+        if (clean.isBlank()) return
+        val next = _vpnSiteRules.value.toMutableMap()
+        if (rule == SiteVpnRule.FOLLOW_GLOBAL) next.remove(clean) else next[clean] = rule
+        _vpnSiteRules.value = next
+        val obj = JSONObject()
+        next.forEach { (k, v) -> obj.put(k, v.id) }
+        prefs.edit().putString("vpn_site_rules_json", obj.toString()).apply()
+    }
+
+    fun getVpnSiteRule(host: String): SiteVpnRule =
+        _vpnSiteRules.value[host.trim().lowercase()] ?: SiteVpnRule.FOLLOW_GLOBAL
+
+    private fun loadIntMap(key: String): Map<String, Int> {
+        val raw = prefs.getString(key, null) ?: return emptyMap()
+        return runCatching {
+            val o = JSONObject(raw)
+            val out = mutableMapOf<String, Int>()
+            o.keys().forEach { k -> out[k] = o.optInt(k, 100) }
+            out
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun loadSiteVpnRules(): Map<String, SiteVpnRule> {
+        val raw = prefs.getString("vpn_site_rules_json", null) ?: return emptyMap()
+        return runCatching {
+            val o = JSONObject(raw)
+            val out = mutableMapOf<String, SiteVpnRule>()
+            o.keys().forEach { k -> out[k] = SiteVpnRule.fromId(o.optString(k)) }
+            out
+        }.getOrDefault(emptyMap())
     }
 
     private fun loadBookmarks(): List<Bookmark> {
@@ -90,8 +197,12 @@ class BrowserStore(context: Context) {
                     url = "https://shriradhakrishnasharnam-informatics.github.io/"
                 ),
                 Bookmark(
+                    title = "Firefox Themes (Desktop AMO)",
+                    url = "https://addons.mozilla.org/en-US/firefox/themes/"
+                ),
+                Bookmark(
                     title = "Firefox Add-ons (AMO)",
-                    url = "https://addons.mozilla.org/en-US/android/"
+                    url = "https://addons.mozilla.org/en-US/firefox/extensions/"
                 ),
                 Bookmark(
                     title = "DuckDuckGo Privacy Search",
@@ -205,7 +316,7 @@ class BrowserStore(context: Context) {
     }
 
     fun recordHistory(title: String, url: String) {
-        if (url.isBlank() || url.startsWith("about:") || url.startsWith("http://127.0.0.1")) return
+        if (url.isBlank() || url.startsWith("about:") || url.startsWith("moz-extension:")) return
         val next = (listOf(HistoryEntry(title.ifBlank { url }, url)) +
             _history.value.filterNot { it.url == url }).take(250)
         _history.value = next

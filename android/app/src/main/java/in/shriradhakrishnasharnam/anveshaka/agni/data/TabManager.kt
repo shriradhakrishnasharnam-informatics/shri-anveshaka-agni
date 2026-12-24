@@ -15,15 +15,19 @@ import android.os.Build
 import android.os.Environment
 import android.util.Patterns
 import android.webkit.URLUtil
+import `in`.shriradhakrishnasharnam.anveshaka.agni.BuildConfig
 import `in`.shriradhakrishnasharnam.anveshaka.agni.crash.CrashLogger
-import `in`.shriradhakrishnasharnam.anveshaka.agni.devtools.DevToolsBridgeServer
+import `in`.shriradhakrishnasharnam.anveshaka.agni.devtools.DevToolsState
+import `in`.shriradhakrishnasharnam.anveshaka.agni.devtools.SourceAsset
 import `in`.shriradhakrishnasharnam.anveshaka.agni.extensions.ExtensionManager
 import `in`.shriradhakrishnasharnam.anveshaka.agni.media.MediaSaver
 import `in`.shriradhakrishnasharnam.anveshaka.agni.themes.AgniFirefoxTheme
 import `in`.shriradhakrishnasharnam.anveshaka.agni.themes.FirefoxThemeManager
+import `in`.shriradhakrishnasharnam.anveshaka.agni.vpn.VpnPrivacyManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +41,7 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.StorageController
 import org.mozilla.geckoview.WebResponse
+import java.net.URI
 import java.net.URLEncoder
 import java.util.UUID
 
@@ -45,6 +50,7 @@ class TabManager(
     private val runtime: GeckoRuntime,
     private val store: BrowserStore,
     private val themeManager: FirefoxThemeManager,
+    val vpnManager: VpnPrivacyManager,
     private val onSitePermissionPrompt: (SitePermissionPrompt) -> Unit,
     private val onAndroidPermissionsRequest: (Array<String>, GeckoSession.PermissionDelegate.Callback) -> Unit,
     private val onContextMenu: (ContextMenuTarget) -> Unit,
@@ -52,7 +58,11 @@ class TabManager(
     private val onToast: (String) -> Unit
 ) {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val sessions = mutableMapOf<String, GeckoSession>()
+
+    val devToolsState = DevToolsState()
+
     private val _tabs = MutableStateFlow<List<BrowserTabState>>(emptyList())
     val tabs: StateFlow<List<BrowserTabState>> = _tabs.asStateFlow()
 
@@ -65,8 +75,11 @@ class TabManager(
     private val _devToolsDockMode = MutableStateFlow(DevToolsDockMode.BOTTOM)
     val devToolsDockMode: StateFlow<DevToolsDockMode> = _devToolsDockMode.asStateFlow()
 
-    private var devToolsSession: GeckoSession? = null
-    private var devToolsTargetTabId: String? = null
+    private val _readerArticle = MutableStateFlow<ReaderArticle?>(null)
+    val readerArticle: StateFlow<ReaderArticle?> = _readerArticle.asStateFlow()
+
+    private val _zoomHudPercent = MutableStateFlow<Int?>(null)
+    val zoomHudPercent: StateFlow<Int?> = _zoomHudPercent.asStateFlow()
 
     @Volatile
     private var initialized = false
@@ -77,8 +90,11 @@ class TabManager(
 
     lateinit var extensionManager: ExtensionManager
         private set
-    lateinit var bridgeServer: DevToolsBridgeServer
-        private set
+
+    fun desktopFirefoxUserAgent(): String {
+        val major = BuildConfig.GECKOVIEW_VERSION.substringBefore('.').toIntOrNull() ?: 162
+        return "Mozilla/5.0 (X11; Linux x86_64; rv:$major.0) Gecko/20100101 Firefox/$major.0"
+    }
 
     fun initializeBridges(safeMode: Boolean = false) {
         if (initialized) return
@@ -87,67 +103,64 @@ class TabManager(
         CrashLogger.isSafeModeActive = safeMode
         CrashLogger.lastAction = "initializeBridges(safeMode=$safeMode)"
 
-        bridgeServer = DevToolsBridgeServer(
-            context = context,
-            tabListProvider = {
-                _tabs.value.filterNot { it.isDevToolsTab }.map {
-                    DevToolsBridgeServer.TabTarget(it.id, it.title, it.url)
-                }
-            },
-            onCdpCommand = { channelId, tabId, msg ->
-                if (!::extensionManager.isInitialized) return@DevToolsBridgeServer
-                val targetUrl = _tabs.value.firstOrNull { it.id == tabId }?.url.orEmpty()
-                val outgoing = JSONObject()
-                    .put("type", "cdp_command")
-                    .put("channelId", channelId)
-                    .put("tabUrl", targetUrl)
-                    .put("id", msg.optInt("id", 0))
-                    .put("method", msg.optString("method"))
-                    .put("params", msg.optJSONObject("params") ?: JSONObject())
-                extensionManager.sendToDevToolsAgent(outgoing)
-            }
-        )
-
         extensionManager = ExtensionManager(
             context = context,
             runtime = runtime,
             themeManager = themeManager,
-            onAgentMessage = { json -> handleAgentMessage(json) },
+            onAgentMessage = { type, _, payload -> handleAgentEvent(type, payload) },
             onOpenUrlInTab = { url -> createTab(url, switchTo = true) },
             onThemeApplied = { theme -> onThemeApplied(theme) },
             onToast = { msg -> onToast(msg) }
         )
 
         if (!safeMode) {
-            bridgeServer.startAsync()
-            runCatching { extensionManager.installBuiltInDevToolsAgent() }
-                .onFailure { CrashLogger.recordNonFatal(context, "TabManager.initAgent", it) }
+            runCatching {
+                extensionManager.installBuiltInDevToolsAgent {
+                    pushProxyConfigToExtension()
+                    refreshDevToolsAll()
+                }
+            }.onFailure { CrashLogger.recordNonFatal(context, "TabManager.initAgent", it) }
         }
 
-        // Create initial home tab
         if (_tabs.value.isEmpty()) {
-            createTab(BrowserTabState.ABOUT_HOME, switchTo = true)
+            val startUrl = store.settings.value.homepageUrl.ifBlank { BrowserTabState.ABOUT_HOME }
+            createTab(startUrl, switchTo = true)
         }
     }
 
-    private fun handleAgentMessage(msg: JSONObject) {
-        if (!::bridgeServer.isInitialized) return
-        when (msg.optString("type")) {
-            "cdp_response" -> {
-                val channelId = msg.optString("channelId")
-                val reply = JSONObject().put("id", msg.optInt("id", 0))
-                if (msg.has("error") && !msg.isNull("error")) {
-                    reply.put("error", msg.optJSONObject("error"))
-                } else {
-                    reply.put("result", msg.optJSONObject("result") ?: JSONObject())
+    private fun handleAgentEvent(type: String, payload: JSONObject) {
+        mainScope.launch {
+            when (type) {
+                "agent_ready" -> {
+                    devToolsState.setBridgeConnected(true)
+                    pushProxyConfigToExtension()
                 }
-                bridgeServer.sendResponseToChannel(channelId, reply)
+                "console_event" -> {
+                    devToolsState.addConsoleEntry(
+                        level = payload.optString("level", "log"),
+                        text = payload.optString("text"),
+                        timestamp = payload.optLong("timestamp", System.currentTimeMillis())
+                    )
+                }
+                "network_event" -> devToolsState.upsertNetworkEvent(payload)
+                "picker_selected" -> {
+                    devToolsState.setPickerActive(false)
+                    val nodeId = payload.optInt("nodeId", 0)
+                    if (nodeId > 0) loadDomStyles(nodeId)
+                }
             }
-            "cdp_event" -> {
-                val tabUrl = msg.optString("tabUrl")
-                val method = msg.optString("method")
-                val params = msg.optJSONObject("params") ?: JSONObject()
-                bridgeServer.broadcastCdpEvent(tabUrl, method, params)
+        }
+    }
+
+    fun pushProxyConfigToExtension() {
+        if (!::extensionManager.isInitialized) return
+        ioScope.launch {
+            if (store.settings.value.vpnMode == VpnMode.FREE_ORBOT_DOH && store.settings.value.vpnEnabled) {
+                vpnManager.probeOrbotPort()
+            }
+            val cfg = vpnManager.buildExtensionProxyPayload(store.settings.value, store.vpnSiteRules.value)
+            withContext(Dispatchers.Main) {
+                extensionManager.sendCommand("set_proxy_config", cfg)
             }
         }
     }
@@ -157,13 +170,49 @@ class TabManager(
 
     fun getSession(tabId: String?): GeckoSession? = tabId?.let { sessions[it] }
 
-    fun getDevToolsSession(): GeckoSession {
-        return devToolsSession ?: GeckoSession(
-            GeckoSessionSettings.Builder().usePrivateMode(false).build()
-        ).also { session ->
-            runCatching { session.open(runtime) }
-                .onFailure { CrashLogger.recordNonFatal(context, "TabManager.devToolsOpen", it) }
-            devToolsSession = session
+    private fun buildSessionSettings(desktop: Boolean): GeckoSessionSettings {
+        val b = GeckoSessionSettings.Builder()
+            .userAgentMode(
+                if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
+                else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+            )
+            .viewportMode(
+                if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
+                else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+            )
+        if (desktop) {
+            b.userAgentOverride(desktopFirefoxUserAgent())
+        }
+        return b.build()
+    }
+
+    private fun applyUaPolicyForUrl(session: GeckoSession, url: String, tabDesktop: Boolean) {
+        val isAmo = url.contains("addons.mozilla.org", ignoreCase = true)
+        val useDesktop = isAmo || tabDesktop || store.settings.value.globalDesktopMode
+        runCatching {
+            session.settings.userAgentMode = if (useDesktop) {
+                GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
+            } else {
+                GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+            }
+            session.settings.viewportMode = if (useDesktop) {
+                GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
+            } else {
+                GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+            }
+            session.settings.userAgentOverride = if (useDesktop) desktopFirefoxUserAgent() else null
+        }
+    }
+
+    private fun rewriteAmoDesktopUrl(rawUrl: String): String {
+        val lower = rawUrl.lowercase()
+        if (!lower.contains("addons.mozilla.org/")) return rawUrl
+        val isDesktopGlobal = store.settings.value.globalDesktopMode
+        return when {
+            lower.contains("/android/themes") -> rawUrl.replace(Regex("/android/themes", RegexOption.IGNORE_CASE), "/firefox/themes")
+            isDesktopGlobal && lower.contains("/android/extensions") -> rawUrl.replace(Regex("/android/extensions", RegexOption.IGNORE_CASE), "/firefox/extensions")
+            isDesktopGlobal && lower.contains("/android/addon/") -> rawUrl.replace(Regex("/android/addon/", RegexOption.IGNORE_CASE), "/firefox/addon/")
+            else -> rawUrl
         }
     }
 
@@ -173,42 +222,45 @@ class TabManager(
         isDevToolsTab: Boolean = false
     ): String {
         val currentSettings = store.settings.value
+        val rewrittenUrl = if (initialUrl == BrowserTabState.ABOUT_HOME) initialUrl else rewriteAmoDesktopUrl(initialUrl)
         val id = UUID.randomUUID().toString()
-        val desktop = !isDevToolsTab && currentSettings.globalDesktopMode
+        val desktop = !isDevToolsTab && (currentSettings.globalDesktopMode || rewrittenUrl.contains("addons.mozilla.org", true))
+        val host = hostOf(rewrittenUrl)
+        val initialZoom = if (host.isNotBlank()) store.getDomainZoom(host) else currentSettings.defaultZoomPercent
+
         val tabState = BrowserTabState(
             id = id,
-            title = if (isDevToolsTab) "DevTools" else if (initialUrl == BrowserTabState.ABOUT_HOME) "New Tab" else initialUrl,
-            url = initialUrl,
+            title = if (rewrittenUrl == BrowserTabState.ABOUT_HOME) "New Tab" else rewrittenUrl,
+            url = rewrittenUrl,
             isDesktopMode = desktop,
             isGrayscale = !isDevToolsTab && currentSettings.grayscaleMode,
-            isReaderMode = !isDevToolsTab && currentSettings.readerModeDefault,
-            zoomPercent = currentSettings.defaultZoomPercent,
-            isSecure = initialUrl.startsWith("https://"),
+            isReaderMode = false,
+            zoomPercent = initialZoom,
+            isSecure = rewrittenUrl.startsWith("https://"),
             isDevToolsTab = isDevToolsTab
         )
 
-        val sessionSettings = GeckoSessionSettings.Builder()
-            .userAgentMode(
-                if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
-                else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
-            )
-            .build()
-        val session = GeckoSession(sessionSettings)
+        val session = GeckoSession(buildSessionSettings(desktop))
         attachDelegates(id, session)
         runCatching { session.open(runtime) }
             .onFailure { err ->
                 CrashLogger.recordNonFatal(context, "TabManager.sessionOpen", err)
                 onToast("Could not open browser tab: ${err.message}")
             }
+        if (::extensionManager.isInitialized) {
+            extensionManager.attachSessionDelegate(session)
+        }
         sessions[id] = session
 
         _tabs.value = _tabs.value + tabState
         if (switchTo) {
             _activeTabId.value = id
-            CrashLogger.lastUrl = initialUrl
+            _readerArticle.value = null
+            CrashLogger.lastUrl = rewrittenUrl
         }
-        if (initialUrl != BrowserTabState.ABOUT_HOME) {
-            runCatching { session.loadUri(initialUrl) }
+        if (rewrittenUrl != BrowserTabState.ABOUT_HOME) {
+            applyUaPolicyForUrl(session, rewrittenUrl, desktop)
+            runCatching { session.loadUri(rewrittenUrl) }
                 .onFailure { err -> CrashLogger.recordNonFatal(context, "TabManager.loadUri", err) }
         }
         return id
@@ -222,6 +274,7 @@ class TabManager(
     fun switchToTab(tabId: String) {
         val target = _tabs.value.firstOrNull { it.id == tabId } ?: return
         _activeTabId.value = tabId
+        _readerArticle.value = null
         CrashLogger.lastUrl = target.url
     }
 
@@ -229,7 +282,11 @@ class TabManager(
         val list = _tabs.value
         val index = list.indexOfFirst { it.id == tabId }
         if (index == -1) return
-        runCatching { sessions.remove(tabId)?.close() }
+        val removed = sessions.remove(tabId)
+        if (removed != null) {
+            if (::extensionManager.isInitialized) extensionManager.detachSessionDelegate(removed)
+            runCatching { removed.close() }
+        }
         val remaining = list.filterNot { it.id == tabId }
         _tabs.value = remaining
         if (remaining.isEmpty()) {
@@ -237,28 +294,23 @@ class TabManager(
         } else if (_activeTabId.value == tabId) {
             val nextIdx = (index - 1).coerceAtLeast(0).coerceAtMost(remaining.lastIndex)
             _activeTabId.value = remaining[nextIdx].id
-        }
-        if (devToolsTargetTabId == tabId) {
-            _isDevToolsOpen.value = false
-            devToolsTargetTabId = null
+            _readerArticle.value = null
         }
     }
 
     fun recoverCrashedTab(tabId: String) {
         val tab = _tabs.value.firstOrNull { it.id == tabId } ?: return
-        runCatching { sessions.remove(tabId)?.close() }
-        val sessionSettings = GeckoSessionSettings.Builder()
-            .userAgentMode(
-                if (tab.isDesktopMode) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
-                else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
-            )
-            .build()
-        val fresh = GeckoSession(sessionSettings)
+        val old = sessions.remove(tabId)
+        if (old != null && ::extensionManager.isInitialized) extensionManager.detachSessionDelegate(old)
+        runCatching { old?.close() }
+        val fresh = GeckoSession(buildSessionSettings(tab.isDesktopMode))
         attachDelegates(tabId, fresh)
         runCatching { fresh.open(runtime) }
+        if (::extensionManager.isInitialized) extensionManager.attachSessionDelegate(fresh)
         sessions[tabId] = fresh
         updateTab(tabId) { it.copy(crashed = false, isLoading = tab.url != BrowserTabState.ABOUT_HOME, progress = 10) }
         if (tab.url != BrowserTabState.ABOUT_HOME) {
+            applyUaPolicyForUrl(fresh, tab.url, tab.isDesktopMode)
             runCatching { fresh.loadUri(tab.url) }
         }
     }
@@ -270,12 +322,13 @@ class TabManager(
         if (trimmed.isBlank()) return
         if (trimmed == BrowserTabState.ABOUT_HOME) {
             CrashLogger.lastUrl = BrowserTabState.ABOUT_HOME
+            _readerArticle.value = null
             updateTab(targetId) {
-                it.copy(url = BrowserTabState.ABOUT_HOME, title = "New Tab", isLoading = false, progress = 0, crashed = false)
+                it.copy(url = BrowserTabState.ABOUT_HOME, title = "New Tab", isLoading = false, progress = 0, crashed = false, isReaderMode = false)
             }
             return
         }
-        val url = resolveUrlOrSearch(trimmed)
+        val url = rewriteAmoDesktopUrl(resolveUrlOrSearch(trimmed))
         if (isXpiInstallUrl(url) && ::extensionManager.isInitialized) {
             extensionManager.installXpiFromUrlAsync(url)
             onToast("Inspecting .xpi package…")
@@ -283,7 +336,10 @@ class TabManager(
         }
         CrashLogger.lastAction = "loadInput"
         CrashLogger.lastUrl = url
-        updateTab(targetId) { it.copy(url = url, isSecure = url.startsWith("https://"), crashed = false) }
+        _readerArticle.value = null
+        val tab = _tabs.value.firstOrNull { it.id == targetId }
+        applyUaPolicyForUrl(session, url, tab?.isDesktopMode == true)
+        updateTab(targetId) { it.copy(url = url, isSecure = url.startsWith("https://"), crashed = false, isReaderMode = false) }
         runCatching { session.loadUri(url) }
             .onFailure { err ->
                 CrashLogger.recordNonFatal(context, "TabManager.loadInput", err)
@@ -296,27 +352,23 @@ class TabManager(
         if (lower.startsWith("http://") || lower.startsWith("https://") ||
             lower.startsWith("about:") || lower.startsWith("moz-extension://") ||
             lower.startsWith("file://")
-        ) {
-            return input
-        }
+        ) return input
         if (!input.contains(" ") && (Patterns.WEB_URL.matcher(input).matches() || input.startsWith("localhost"))) {
-            return if (input.startsWith("localhost") || input.startsWith("127.0.0.1")) {
-                "http://$input"
-            } else {
-                "https://$input"
-            }
+            return if (input.startsWith("localhost") || input.startsWith("127.0.0.1")) "http://$input" else "https://$input"
         }
         val s = store.settings.value
         val template = if (s.searchEngine == SearchEngine.CUSTOM) {
             s.customSearchUrl.ifBlank { SearchEngine.DUCKDUCKGO.queryUrlTemplate }
-        } else {
-            s.searchEngine.queryUrlTemplate
-        }
+        } else s.searchEngine.queryUrlTemplate
         val encoded = URLEncoder.encode(input, "UTF-8")
         return if (template.contains("%s")) template.replace("%s", encoded) else "$template$encoded"
     }
 
     fun goBack(tabId: String? = _activeTabId.value) {
+        if (_readerArticle.value != null) {
+            exitReaderMode()
+            return
+        }
         tabId?.let { runCatching { sessions[it]?.goBack() } }
     }
 
@@ -327,24 +379,361 @@ class TabManager(
     fun reload(tabId: String? = _activeTabId.value) {
         val target = tabId ?: return
         val tab = _tabs.value.firstOrNull { it.id == target }
-        if (tab?.crashed == true) {
-            recoverCrashedTab(target)
-        } else {
-            runCatching { sessions[target]?.reload() }
-        }
+        if (tab?.crashed == true) recoverCrashedTab(target)
+        else runCatching { sessions[target]?.reload() }
     }
 
     fun stop(tabId: String? = _activeTabId.value) {
         tabId?.let { runCatching { sessions[it]?.stop() } }
     }
 
-    fun getBridgePortSafe(): Int = if (::bridgeServer.isInitialized) bridgeServer.port else 0
-
     fun refreshExtensionsSafe() {
         if (::extensionManager.isInitialized) {
             runCatching { extensionManager.refreshList() }
                 .onFailure { onToast("Extensions unavailable: ${it.message}") }
         }
+    }
+
+    fun toggleDesktopMode(tabId: String? = _activeTabId.value) {
+        val target = tabId ?: return
+        val tab = _tabs.value.firstOrNull { it.id == target } ?: return
+        val session = sessions[target] ?: return
+        runCatching {
+            val next = !tab.isDesktopMode
+            updateTab(target) { it.copy(isDesktopMode = next) }
+            applyUaPolicyForUrl(session, tab.url, next)
+            if (tab.url != BrowserTabState.ABOUT_HOME) {
+                session.reload()
+            }
+        }.onFailure { onToast("Desktop toggle failed: ${it.message}") }
+    }
+
+    // ---------- Real Zoom (50%–300% + Per-Domain Persist + HUD) ----------
+    fun adjustZoom(delta: Int, tabId: String? = _activeTabId.value) {
+        val target = tabId ?: return
+        val tab = _tabs.value.firstOrNull { it.id == target } ?: return
+        val next = if (delta == 0) 100 else (tab.zoomPercent + delta).coerceIn(50, 300)
+        updateTab(target) { it.copy(zoomPercent = next) }
+        val host = hostOf(tab.url)
+        if (host.isNotBlank()) store.setDomainZoom(host, next)
+        applyZoomToPage(tab.url, next)
+        _zoomHudPercent.value = next
+        mainScope.launch {
+            delay(1600)
+            if (_zoomHudPercent.value == next) _zoomHudPercent.value = null
+        }
+    }
+
+    private fun applyZoomToPage(tabUrl: String, zoomPercent: Int) {
+        if (!::extensionManager.isInitialized || tabUrl == BrowserTabState.ABOUT_HOME) return
+        val payload = JSONObject()
+            .put("tabUrl", tabUrl)
+            .put("factor", zoomPercent / 100.0)
+            .put("forceZoom", store.settings.value.forceEnableZoom)
+        extensionManager.sendCommand("set_zoom", payload)
+    }
+
+    // ---------- Real Offline Reader Mode (Readability.js) ----------
+    fun toggleReaderMode(tabId: String? = _activeTabId.value) {
+        val target = tabId ?: return
+        if (_readerArticle.value != null) {
+            exitReaderMode()
+            return
+        }
+        val tab = _tabs.value.firstOrNull { it.id == target } ?: return
+        if (tab.url == BrowserTabState.ABOUT_HOME || tab.url.startsWith("about:") || tab.url.startsWith("moz-extension:")) {
+            onToast("Reader Mode is only available on web articles")
+            return
+        }
+        if (!::extensionManager.isInitialized || safeModeEnabled) {
+            onToast("Reader Mode requires normal mode")
+            return
+        }
+        extensionManager.sendCommand(
+            "extract_reader",
+            JSONObject().put("tabUrl", tab.url)
+        ) { res ->
+            mainScope.launch {
+                if (res.optBoolean("ok", false)) {
+                    _readerArticle.value = ReaderArticle(
+                        title = res.optString("title", tab.title),
+                        byline = res.optString("byline"),
+                        siteName = res.optString("siteName"),
+                        excerpt = res.optString("excerpt"),
+                        readingTimeMinutes = res.optInt("readingTimeMinutes", 1),
+                        contentHtml = res.optString("contentHtml"),
+                        textContent = res.optString("textContent"),
+                        sourceUrl = tab.url
+                    )
+                    updateTab(target) { it.copy(isReaderMode = true) }
+                } else {
+                    onToast(res.optString("error", "This page does not look like an article."))
+                }
+            }
+        }
+    }
+
+    fun exitReaderMode() {
+        _readerArticle.value = null
+        _activeTabId.value?.let { id -> updateTab(id) { it.copy(isReaderMode = false) } }
+    }
+
+    // ---------- Dual-Layer High-Contrast Grayscale ----------
+    fun toggleGrayscale(tabId: String? = _activeTabId.value) {
+        val next = !store.settings.value.grayscaleMode
+        store.updateSettings { it.copy(grayscaleMode = next) }
+        _tabs.value = _tabs.value.map { it.copy(isGrayscale = next) }
+        applyGrayscaleToActivePages(next)
+    }
+
+    fun applyGrayscaleToActivePages(enabled: Boolean = store.settings.value.grayscaleMode) {
+        if (!::extensionManager.isInitialized) return
+        val eInk = store.settings.value.eInkContrastMode
+        _tabs.value.filter { it.url != BrowserTabState.ABOUT_HOME }.forEach { tab ->
+            extensionManager.sendCommand(
+                "set_grayscale",
+                JSONObject().put("tabUrl", tab.url).put("enabled", enabled).put("eInkMode", eInk)
+            )
+        }
+    }
+
+    // ---------- Native DevTools Suite Actions ----------
+    fun openDevTools() {
+        if (safeModeEnabled) {
+            onToast("DevTools is disabled in Safe Mode")
+            return
+        }
+        _isDevToolsOpen.value = true
+        refreshDevToolsAll()
+    }
+
+    fun closeDevTools() {
+        _isDevToolsOpen.value = false
+        if (::extensionManager.isInitialized) {
+            extensionManager.sendCommand("dom_inspect_stop", JSONObject().put("tabUrl", getActiveTab()?.url.orEmpty()))
+        }
+        devToolsState.setPickerActive(false)
+    }
+
+    fun cycleDevToolsDockMode() {
+        _devToolsDockMode.value = when (_devToolsDockMode.value) {
+            DevToolsDockMode.BOTTOM -> DevToolsDockMode.SIDE
+            DevToolsDockMode.SIDE -> DevToolsDockMode.FULL_SHEET
+            DevToolsDockMode.FULL_SHEET -> DevToolsDockMode.BOTTOM
+        }
+    }
+
+    fun refreshDevToolsAll() {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        if (!::extensionManager.isInitialized) return
+        extensionManager.sendCommand("console_history", JSONObject().put("tabUrl", tabUrl)) { res ->
+            mainScope.launch { devToolsState.loadConsoleHistory(res.optJSONArray("entries")) }
+        }
+        extensionManager.sendCommand("network_list", JSONObject().put("tabUrl", tabUrl)) { res ->
+            mainScope.launch { devToolsState.setNetworkList(res.optJSONArray("entries")) }
+        }
+        refreshDomTree()
+        refreshSources()
+        refreshStorage()
+    }
+
+    fun evalConsoleExpression(expr: String) {
+        val trimmed = expr.trim()
+        if (trimmed.isBlank()) return
+        // Immediately echo input & store history so user input NEVER vanishes!
+        devToolsState.addConsoleEntry("input", "> $trimmed")
+        devToolsState.recordCommandHistory(trimmed)
+        val tab = getActiveTab()
+        val tabUrl = tab?.url.orEmpty()
+        if (tab == null || tabUrl == BrowserTabState.ABOUT_HOME || tabUrl.startsWith("about:") || tabUrl.startsWith("moz-extension:")) {
+            devToolsState.addConsoleEntry("error", "Cannot evaluate JS on privileged page ($tabUrl). Open an http/https webpage first.")
+            return
+        }
+        if (!::extensionManager.isInitialized || !extensionManager.agentReady.value) {
+            devToolsState.addConsoleEntry("error", "DevTools extension port disconnected. Reload the page or restart normal mode.")
+            return
+        }
+        extensionManager.sendCommand(
+            "eval",
+            JSONObject().put("tabUrl", tabUrl).put("expression", trimmed)
+        ) { res ->
+            mainScope.launch {
+                if (res.optBoolean("clearConsole", false)) {
+                    devToolsState.clearConsole()
+                } else if (!res.optBoolean("ok", false)) {
+                    devToolsState.addConsoleEntry("error", res.optString("error", "Evaluation unavailable"))
+                } else {
+                    val lvl = if (res.optBoolean("isError", false)) "error" else "result"
+                    devToolsState.addConsoleEntry(lvl, res.optString("value", "undefined"))
+                }
+            }
+        }
+    }
+
+    fun refreshDomTree() {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        if (!::extensionManager.isInitialized || tabUrl == BrowserTabState.ABOUT_HOME) return
+        extensionManager.sendCommand("dom_tree", JSONObject().put("tabUrl", tabUrl)) { res ->
+            mainScope.launch {
+                if (res.optBoolean("ok", false)) devToolsState.setDomRoot(res.optJSONObject("root"))
+            }
+        }
+    }
+
+    fun loadDomChildren(nodeId: Int) {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        extensionManager.sendCommand(
+            "dom_children",
+            JSONObject().put("tabUrl", tabUrl).put("nodeId", nodeId)
+        ) { res ->
+            mainScope.launch {
+                if (res.optBoolean("ok", false)) devToolsState.mergeDomChildren(nodeId, res.optJSONArray("children"))
+            }
+        }
+    }
+
+    fun loadDomStyles(nodeId: Int) {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        extensionManager.sendCommand(
+            "dom_styles",
+            JSONObject().put("tabUrl", tabUrl).put("nodeId", nodeId)
+        ) { res ->
+            mainScope.launch { devToolsState.setStyleInfo(res) }
+        }
+    }
+
+    fun toggleDomPicker() {
+        val next = !devToolsState.pickerActive.value
+        devToolsState.setPickerActive(next)
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        extensionManager.sendCommand(
+            if (next) "dom_inspect_start" else "dom_inspect_stop",
+            JSONObject().put("tabUrl", tabUrl)
+        )
+    }
+
+    fun editDomStyle(nodeId: Int, cssText: String) {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        extensionManager.sendCommand(
+            "dom_edit_style",
+            JSONObject().put("tabUrl", tabUrl).put("nodeId", nodeId).put("cssText", cssText)
+        ) { loadDomStyles(nodeId) }
+    }
+
+    fun editDomText(nodeId: Int, text: String) {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        extensionManager.sendCommand(
+            "dom_edit_text",
+            JSONObject().put("tabUrl", tabUrl).put("nodeId", nodeId).put("text", text)
+        ) { loadDomStyles(nodeId) }
+    }
+
+    fun deleteDomNode(nodeId: Int) {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        extensionManager.sendCommand(
+            "dom_delete_node",
+            JSONObject().put("tabUrl", tabUrl).put("nodeId", nodeId)
+        ) { refreshDomTree() }
+    }
+
+    fun loadNetworkDetail(requestId: String) {
+        extensionManager.sendCommand("network_detail", JSONObject().put("requestId", requestId)) { res ->
+            mainScope.launch { devToolsState.setNetworkDetail(res) }
+        }
+    }
+
+    fun clearNetworkLog() {
+        devToolsState.clearNetwork()
+        if (::extensionManager.isInitialized) extensionManager.sendCommand("network_clear")
+    }
+
+    fun setNetworkOptions(preserveLog: Boolean, disableCache: Boolean) {
+        devToolsState.setPreserveLog(preserveLog)
+        devToolsState.setDisableCache(disableCache)
+        if (::extensionManager.isInitialized) {
+            extensionManager.sendCommand(
+                "network_set_options",
+                JSONObject().put("preserveLog", preserveLog).put("disableCache", disableCache)
+            )
+        }
+    }
+
+    fun refreshSources() {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        if (!::extensionManager.isInitialized || tabUrl == BrowserTabState.ABOUT_HOME) return
+        extensionManager.sendCommand("sources_list", JSONObject().put("tabUrl", tabUrl)) { res ->
+            mainScope.launch { devToolsState.setSources(res.optJSONArray("items")) }
+        }
+    }
+
+    fun openSourceAsset(asset: SourceAsset) {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        extensionManager.sendCommand(
+            "sources_read",
+            JSONObject().put("tabUrl", tabUrl).put("url", asset.url).put("kind", asset.kind)
+        ) { res ->
+            mainScope.launch {
+                val txt = if (res.optBoolean("ok", false)) res.optString("content")
+                else "// Error loading source: ${res.optString("error", "unavailable")}"
+                devToolsState.setActiveSource(asset, txt)
+            }
+        }
+    }
+
+    fun refreshStorage() {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        if (!::extensionManager.isInitialized || tabUrl == BrowserTabState.ABOUT_HOME) return
+        extensionManager.sendCommand("storage_get", JSONObject().put("tabUrl", tabUrl)) { res ->
+            mainScope.launch { devToolsState.updateStorage(res) }
+        }
+        extensionManager.sendCommand("cookies_op", JSONObject().put("op", "list").put("url", tabUrl)) { res ->
+            mainScope.launch {
+                if (res.optBoolean("ok", false)) devToolsState.updateCookies(res.optJSONArray("cookies"))
+            }
+        }
+    }
+
+    fun setStorageEntry(scope: String, key: String, value: String) {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        extensionManager.sendCommand(
+            "storage_set",
+            JSONObject().put("tabUrl", tabUrl).put("scope", scope).put("key", key).put("value", value)
+        ) { refreshStorage() }
+    }
+
+    fun deleteStorageEntry(scope: String, key: String) {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        extensionManager.sendCommand(
+            "storage_delete",
+            JSONObject().put("tabUrl", tabUrl).put("scope", scope).put("key", key)
+        ) { refreshStorage() }
+    }
+
+    fun runSelfTest() {
+        val tabUrl = getActiveTab()?.url.orEmpty()
+        if (!::extensionManager.isInitialized) {
+            devToolsState.setSelfTestResult(JSONObject().put("evalVal", "ExtensionManager uninitialized"))
+            return
+        }
+        extensionManager.sendCommand("self_test", JSONObject().put("tabUrl", tabUrl)) { res ->
+            mainScope.launch { devToolsState.setSelfTestResult(res) }
+        }
+    }
+
+    fun findInPage(query: String, forward: Boolean = true, tabId: String? = _activeTabId.value) {
+        val session = tabId?.let { sessions[it] } ?: return
+        runCatching {
+            if (query.isBlank()) {
+                session.finder.clear()
+                return
+            }
+            val flags = if (forward) 0 else GeckoSession.FINDER_FIND_BACKWARDS
+            session.finder.find(query, flags)
+        }
+    }
+
+    fun clearFind(tabId: String? = _activeTabId.value) {
+        runCatching { tabId?.let { sessions[it]?.finder?.clear() } }
     }
 
     fun saveMediaFromContextMenu(
@@ -381,18 +770,10 @@ class TabManager(
                     withContext(Dispatchers.Main) {
                         result.onSuccess { saved ->
                             store.addDownload(
-                                DownloadItem(
-                                    id = System.currentTimeMillis(),
-                                    fileName = saved.fileName,
-                                    url = rawUrl.take(120),
-                                    mimeType = saved.mimeType,
-                                    status = "Saved"
-                                )
+                                DownloadItem(System.currentTimeMillis(), saved.fileName, rawUrl.take(120), saved.mimeType, status = "Saved")
                             )
                             onToast("$savedPrefix: ${saved.displayPath}")
-                        }.onFailure { err ->
-                            onToast("$failedPrefix: ${err.message}")
-                        }
+                        }.onFailure { err -> onToast("$failedPrefix: ${err.message}") }
                     }
                 }
             }
@@ -409,176 +790,21 @@ class TabManager(
             withContext(Dispatchers.Main) {
                 result.onSuccess { saved ->
                     store.addDownload(
-                        DownloadItem(
-                            id = System.currentTimeMillis(),
-                            fileName = saved.fileName,
-                            url = if (rawUrl.startsWith("data:")) "data-uri" else rawUrl,
-                            mimeType = saved.mimeType,
-                            status = "Saved"
-                        )
+                        DownloadItem(System.currentTimeMillis(), saved.fileName, if (rawUrl.startsWith("data:")) "data-uri" else rawUrl, saved.mimeType, status = "Saved")
                     )
                     onToast("$savedPrefix: ${saved.displayPath}")
-                }.onFailure { err ->
-                    onToast("$failedPrefix: ${err.message}")
-                }
+                }.onFailure { err -> onToast("$failedPrefix: ${err.message}") }
             }
         }
     }
 
-    fun toggleDesktopMode(tabId: String? = _activeTabId.value) {
-        val target = tabId ?: return
-        val tab = _tabs.value.firstOrNull { it.id == target } ?: return
-        val session = sessions[target] ?: return
-        runCatching {
-            val next = !tab.isDesktopMode
-            session.settings.userAgentMode = if (next) {
-                GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
-            } else {
-                GeckoSessionSettings.USER_AGENT_MODE_MOBILE
-            }
-            updateTab(target) { it.copy(isDesktopMode = next) }
-            if (tab.url != BrowserTabState.ABOUT_HOME) {
-                session.reload()
-            }
-        }.onFailure { onToast("Desktop toggle failed: ${it.message}") }
-    }
-
-    fun toggleReaderMode(tabId: String? = _activeTabId.value) {
-        val target = tabId ?: return
-        val tab = _tabs.value.firstOrNull { it.id == target } ?: return
-        if (!::extensionManager.isInitialized) return
-        runCatching {
-            val next = !tab.isReaderMode
-            updateTab(target) { it.copy(isReaderMode = next) }
-            extensionManager.sendToDevToolsAgent(
-                JSONObject()
-                    .put("type", "browser_action")
-                    .put("action", "reader")
-                    .put("tabUrl", tab.url)
-                    .put("enabled", next)
-            )
-        }.onFailure { onToast("Reader mode failed: ${it.message}") }
-    }
-
-    fun toggleGrayscale(tabId: String? = _activeTabId.value) {
-        val target = tabId ?: return
-        val tab = _tabs.value.firstOrNull { it.id == target } ?: return
-        runCatching {
-            val next = !tab.isGrayscale
-            updateTab(target) { it.copy(isGrayscale = next) }
-            store.updateSettings { it.copy(grayscaleMode = next) }
-            if (::extensionManager.isInitialized) {
-                extensionManager.sendToDevToolsAgent(
-                    JSONObject()
-                        .put("type", "browser_action")
-                        .put("action", "grayscale")
-                        .put("tabUrl", tab.url)
-                        .put("enabled", next)
-                )
-            }
-        }.onFailure { onToast("Grayscale toggle failed: ${it.message}") }
-    }
-
-    fun adjustZoom(delta: Int, tabId: String? = _activeTabId.value) {
-        val target = tabId ?: return
-        val tab = _tabs.value.firstOrNull { it.id == target } ?: return
-        val next = if (delta == 0) 100 else (tab.zoomPercent + delta).coerceIn(50, 225)
-        updateTab(target) { it.copy(zoomPercent = next) }
-        if (!::extensionManager.isInitialized) return
-        runCatching {
-            val scale = next / 100.0
-            val expr = "document.documentElement.style.zoom = '$scale';"
-            extensionManager.sendToDevToolsAgent(
-                JSONObject()
-                    .put("type", "cdp_command")
-                    .put("channelId", "__zoom__")
-                    .put("tabUrl", tab.url)
-                    .put("id", 0)
-                    .put("method", "Runtime.evaluate")
-                    .put("params", JSONObject().put("expression", expr))
-            )
-        }
-    }
-
-    fun findInPage(query: String, forward: Boolean = true, tabId: String? = _activeTabId.value) {
-        val session = tabId?.let { sessions[it] } ?: return
-        runCatching {
-            if (query.isBlank()) {
-                session.finder.clear()
-                return
-            }
-            val flags = if (forward) 0 else GeckoSession.FINDER_FIND_BACKWARDS
-            session.finder.find(query, flags)
-        }
-    }
-
-    fun clearFind(tabId: String? = _activeTabId.value) {
-        runCatching { tabId?.let { sessions[it]?.finder?.clear() } }
-    }
-
-    fun openDevTools(isTablet: Boolean) {
-        val active = getActiveTab() ?: return
-        if (safeModeEnabled) {
-            onToast("DevTools bridge is disabled in Safe Mode")
-            return
-        }
-        if (!::bridgeServer.isInitialized) {
-            onToast("DevTools bridge is still starting")
-            return
-        }
-        runCatching {
-            val targetTabId = if (active.isDevToolsTab) devToolsTargetTabId ?: return else active.id
-            devToolsTargetTabId = targetTabId
-            val devToolsUrl = bridgeServer.buildDevToolsUrl(targetTabId)
-            if (devToolsUrl == "about:blank") {
-                onToast("DevTools bridge failed to bind local port")
-                return
-            }
-
-            if (isTablet) {
-                getDevToolsSession().loadUri(devToolsUrl)
-                _isDevToolsOpen.value = true
-            } else {
-                val existing = _tabs.value.firstOrNull { it.isDevToolsTab }
-                if (existing != null) {
-                    switchToTab(existing.id)
-                    sessions[existing.id]?.loadUri(devToolsUrl)
-                } else {
-                    createTab(devToolsUrl, switchTo = true, isDevToolsTab = true)
-                }
-            }
-        }.onFailure { onToast("Could not open DevTools: ${it.message}") }
-    }
-
-    fun closeDevTools() {
-        _isDevToolsOpen.value = false
-    }
-
-    fun toggleDevToolsDockMode() {
-        _devToolsDockMode.value = if (_devToolsDockMode.value == DevToolsDockMode.BOTTOM) {
-            DevToolsDockMode.SIDE
-        } else {
-            DevToolsDockMode.BOTTOM
-        }
-    }
-
-    fun backFromDevToolsTab() {
-        val target = devToolsTargetTabId
-        if (target != null && _tabs.value.any { it.id == target }) {
-            switchToTab(target)
-        } else {
-            _tabs.value.firstOrNull { !it.isDevToolsTab }?.let { switchToTab(it.id) }
-        }
-    }
-
-    /**
-     * 1-Tap Nuclear Session Purge: closes all tabs and clears cookies, cache,
-     * history, DOM storage, and IndexedDB via GeckoView StorageController.
-     */
     fun nuclearSessionPurge(doneMessage: String) {
         _isDevToolsOpen.value = false
-        devToolsTargetTabId = null
-        sessions.values.forEach { runCatching { it.close() } }
+        _readerArticle.value = null
+        sessions.values.forEach { s ->
+            if (::extensionManager.isInitialized) extensionManager.detachSessionDelegate(s)
+            runCatching { s.close() }
+        }
         sessions.clear()
         _tabs.value = emptyList()
         store.clearHistory()
@@ -601,11 +827,11 @@ class TabManager(
     }
 
     fun shutdown() {
-        runCatching { devToolsSession?.close() }
-        devToolsSession = null
-        sessions.values.forEach { runCatching { it.close() } }
+        sessions.values.forEach { s ->
+            if (::extensionManager.isInitialized) extensionManager.detachSessionDelegate(s)
+            runCatching { s.close() }
+        }
         sessions.clear()
-        if (::bridgeServer.isInitialized) runCatching { bridgeServer.stop() }
     }
 
     private fun isXpiInstallUrl(url: String): Boolean {
@@ -614,6 +840,9 @@ class TabManager(
         return path.endsWith(".xpi") ||
             (lower.contains("addons.mozilla.org/") && lower.contains("/downloads/"))
     }
+
+    private fun hostOf(url: String): String =
+        runCatching { URI(url).host.orEmpty() }.getOrDefault("")
 
     private fun attachDelegates(tabId: String, session: GeckoSession) {
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
@@ -624,8 +853,19 @@ class TabManager(
                 val uri = request.uri.orEmpty()
                 if (isXpiInstallUrl(uri) && ::extensionManager.isInitialized) {
                     extensionManager.installXpiFromUrlAsync(uri)
-                    onToast("Inspecting .xpi package…")
                     return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+                val rewritten = rewriteAmoDesktopUrl(uri)
+                if (rewritten != uri) {
+                    applyUaPolicyForUrl(session, rewritten, true)
+                    session.loadUri(rewritten)
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+                val tab = _tabs.value.firstOrNull { it.id == tabId }
+                if (uri.contains("addons.mozilla.org", true)) {
+                    applyUaPolicyForUrl(session, uri, true)
+                } else if (tab != null) {
+                    applyUaPolicyForUrl(session, uri, tab.isDesktopMode)
                 }
                 return GeckoResult.fromValue(AllowOrDeny.ALLOW)
             }
@@ -639,13 +879,13 @@ class TabManager(
                 val safeUrl = url.orEmpty()
                 if (safeUrl.isNotBlank() && safeUrl != "about:blank") {
                     if (tabId == _activeTabId.value) CrashLogger.lastUrl = safeUrl
+                    val host = hostOf(safeUrl)
+                    val zoom = if (host.isNotBlank()) store.getDomainZoom(host) else store.settings.value.defaultZoomPercent
                     updateTab(tabId) {
-                        it.copy(url = safeUrl, isSecure = safeUrl.startsWith("https://"), crashed = false)
+                        it.copy(url = safeUrl, isSecure = safeUrl.startsWith("https://"), crashed = false, zoomPercent = zoom)
                     }
                     val title = _tabs.value.firstOrNull { it.id == tabId }?.title ?: safeUrl
-                    if (!safeUrl.startsWith("http://127.0.0.1")) {
-                        store.recordHistory(title, safeUrl)
-                    }
+                    store.recordHistory(title, safeUrl)
                 }
             }
 
@@ -669,26 +909,24 @@ class TabManager(
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 updateTab(tabId) { it.copy(isLoading = false, progress = if (success) 100 else 0) }
-                if (!::extensionManager.isInitialized) return
                 val tab = _tabs.value.firstOrNull { it.id == tabId } ?: return
-                if (tab.isGrayscale) {
-                    extensionManager.sendToDevToolsAgent(
-                        JSONObject().put("type", "browser_action").put("action", "grayscale").put("tabUrl", tab.url).put("enabled", true)
-                    )
+                if (tab.url == BrowserTabState.ABOUT_HOME) return
+                if (store.settings.value.grayscaleMode) {
+                    applyGrayscaleToActivePages(true)
                 }
-                if (tab.isReaderMode) {
-                    extensionManager.sendToDevToolsAgent(
-                        JSONObject().put("type", "browser_action").put("action", "reader").put("tabUrl", tab.url).put("enabled", true)
-                    )
+                if (tab.zoomPercent != 100 || store.settings.value.forceEnableZoom) {
+                    applyZoomToPage(tab.url, tab.zoomPercent)
+                }
+                if (_isDevToolsOpen.value && tabId == _activeTabId.value) {
+                    refreshDomTree()
+                    refreshSources()
                 }
             }
         }
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onTitleChange(session: GeckoSession, title: String?) {
-                if (!title.isNullOrBlank()) {
-                    updateTab(tabId) { it.copy(title = title) }
-                }
+                if (!title.isNullOrBlank()) updateTab(tabId) { it.copy(title = title) }
             }
 
             override fun onCrash(session: GeckoSession) {
@@ -712,16 +950,15 @@ class TabManager(
                 val link = element.linkUri?.takeIf { it.isNotBlank() }
                 val pageUrl = _tabs.value.firstOrNull { it.id == tabId }?.url
                 val kind = when (element.type) {
-                    GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE -> {
+                    GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE ->
                         if (link != null) ContextMenuKind.IMAGE_AND_LINK else ContextMenuKind.IMAGE
-                    }
                     GeckoSession.ContentDelegate.ContextElement.TYPE_VIDEO -> ContextMenuKind.VIDEO
                     GeckoSession.ContentDelegate.ContextElement.TYPE_AUDIO -> ContextMenuKind.AUDIO
-                    else -> {
-                        if (src != null && link != null) ContextMenuKind.IMAGE_AND_LINK
-                        else if (src != null) ContextMenuKind.IMAGE
-                        else if (link != null) ContextMenuKind.LINK
-                        else return
+                    else -> when {
+                        src != null && link != null -> ContextMenuKind.IMAGE_AND_LINK
+                        src != null -> ContextMenuKind.IMAGE
+                        link != null -> ContextMenuKind.LINK
+                        else -> return
                     }
                 }
                 onContextMenu(
@@ -741,26 +978,15 @@ class TabManager(
                 if (url.isBlank()) return
                 val contentType = response.headers.entries
                     .firstOrNull { it.key.equals("content-type", ignoreCase = true) }
-                    ?.value
-                    ?: "application/octet-stream"
+                    ?.value ?: "application/octet-stream"
 
                 if (isXpiInstallUrl(url) || contentType.contains("xpinstall", ignoreCase = true)) {
-                    if (::extensionManager.isInitialized) {
-                        extensionManager.installXpiFromUrlAsync(url)
-                        onToast("Inspecting .xpi package…")
-                    }
+                    if (::extensionManager.isInitialized) extensionManager.installXpiFromUrlAsync(url)
                     return
                 }
-                if (url.startsWith("data:", ignoreCase = true) || url.startsWith("blob:", ignoreCase = true)) {
-                    val isImg = contentType.startsWith("image/", ignoreCase = true) ||
-                        url.startsWith("data:image/", ignoreCase = true)
-                    saveMediaFromContextMenu(
-                        rawUrl = url,
-                        isImage = isImg,
-                        pageUrl = _tabs.value.firstOrNull { it.id == tabId }?.url,
-                        savedPrefix = "Saved",
-                        failedPrefix = "Save failed"
-                    )
+                if (url.startsWith("data:", true) || url.startsWith("blob:", true)) {
+                    val isImg = contentType.startsWith("image/", true) || url.startsWith("data:image/", true)
+                    saveMediaFromContextMenu(url, isImg, _tabs.value.firstOrNull { it.id == tabId }?.url, "Saved", "Save failed")
                     return
                 }
                 enqueueDownload(url, contentType)
@@ -775,15 +1001,8 @@ class TabManager(
             ) {
                 val nonNull = permissions?.filterNotNull().orEmpty()
                 val list = Array(nonNull.size) { idx -> nonNull[idx] }
-                if (list.isEmpty()) {
-                    callback.grant()
-                    return
-                }
-                runCatching {
-                    onAndroidPermissionsRequest(list, callback)
-                }.onFailure {
-                    callback.reject()
-                }
+                if (list.isEmpty()) { callback.grant(); return }
+                runCatching { onAndroidPermissionsRequest(list, callback) }.onFailure { callback.reject() }
             }
 
             override fun onContentPermissionRequest(
@@ -816,11 +1035,7 @@ class TabManager(
                 audio: Array<out GeckoSession.PermissionDelegate.MediaSource>?,
                 callback: GeckoSession.PermissionDelegate.MediaCallback
             ) {
-                val type = when {
-                    !video.isNullOrEmpty() && !audio.isNullOrEmpty() -> "camera"
-                    !video.isNullOrEmpty() -> "camera"
-                    else -> "microphone"
-                }
+                val type = if (!video.isNullOrEmpty()) "camera" else "microphone"
                 onSitePermissionPrompt(
                     SitePermissionPrompt(
                         uri = uri,
@@ -839,54 +1054,30 @@ class TabManager(
         val ext = MediaSaver.extensionForMime(safeMime, "bin")
         val fileName = MediaSaver.sanitizeFileName(guessed, ext)
 
-        // Use MediaSaver on Android 10+ for clean Scoped Storage & failure resilience
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ioScope.launch {
                 val dmOk = withContext(Dispatchers.Main) {
                     runCatching {
                         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
                             ?: error("DownloadManager unavailable")
-                        val request = DownloadManager.Request(Uri.parse(url))
+                        val req = DownloadManager.Request(Uri.parse(url))
                             .setTitle(fileName)
                             .setMimeType(safeMime)
                             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                        val downloadId = dm.enqueue(request)
-                        store.addDownload(
-                            DownloadItem(
-                                id = downloadId,
-                                fileName = fileName,
-                                url = url,
-                                mimeType = safeMime,
-                                status = "Downloading"
-                            )
-                        )
+                        val downloadId = dm.enqueue(req)
+                        store.addDownload(DownloadItem(downloadId, fileName, url, safeMime, status = "Downloading"))
                         onToast("Downloading: $fileName")
                         true
                     }.getOrDefault(false)
                 }
                 if (!dmOk) {
-                    val saved = MediaSaver.saveFromUrlOrDataUri(
-                        context = context,
-                        rawUrl = url,
-                        isImage = safeMime.startsWith("image/", ignoreCase = true),
-                        mimeTypeHint = safeMime
-                    )
+                    val saved = MediaSaver.saveFromUrlOrDataUri(context, url, safeMime.startsWith("image/", true), safeMime)
                     withContext(Dispatchers.Main) {
                         saved.onSuccess { res ->
-                            store.addDownload(
-                                DownloadItem(
-                                    id = System.currentTimeMillis(),
-                                    fileName = res.fileName,
-                                    url = url,
-                                    mimeType = res.mimeType,
-                                    status = "Saved"
-                                )
-                            )
+                            store.addDownload(DownloadItem(System.currentTimeMillis(), res.fileName, url, res.mimeType, status = "Saved"))
                             onToast("Saved: ${res.displayPath}")
-                        }.onFailure { err ->
-                            onToast("Download failed: ${err.message}")
-                        }
+                        }.onFailure { err -> onToast("Download failed: ${err.message}") }
                     }
                 }
             }
@@ -895,25 +1086,15 @@ class TabManager(
 
         runCatching {
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val request = DownloadManager.Request(Uri.parse(url))
+            val req = DownloadManager.Request(Uri.parse(url))
                 .setTitle(fileName)
                 .setMimeType(safeMime)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-            val downloadId = dm.enqueue(request)
-            store.addDownload(
-                DownloadItem(
-                    id = downloadId,
-                    fileName = fileName,
-                    url = url,
-                    mimeType = safeMime,
-                    status = "Downloading"
-                )
-            )
+            val downloadId = dm.enqueue(req)
+            store.addDownload(DownloadItem(downloadId, fileName, url, safeMime, status = "Downloading"))
             onToast("Downloading: $fileName")
-        }.onFailure { err ->
-            onToast("Download failed: ${err.message}")
-        }
+        }.onFailure { err -> onToast("Download failed: ${err.message}") }
     }
 
     private fun updateTab(tabId: String, transform: (BrowserTabState) -> BrowserTabState) {

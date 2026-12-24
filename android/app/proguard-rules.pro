@@ -9,7 +9,7 @@
     native <methods>;
 }
 
-# Keep app runtime, bridge, theme, crash, media, updater, and data model classes
+# Keep app runtime, bridge, theme, crash, media, vpn, updater, and data model classes
 -keep class in.shriradhakrishnasharnam.anveshaka.agni.ShriAnveshakaAgniApp { *; }
 -keep class in.shriradhakrishnasharnam.anveshaka.agni.MainActivity { *; }
 -keep class in.shriradhakrishnasharnam.anveshaka.agni.data.** { *; }
@@ -18,6 +18,7 @@
 -keep class in.shriradhakrishnasharnam.anveshaka.agni.themes.** { *; }
 -keep class in.shriradhakrishnasharnam.anveshaka.agni.crash.** { *; }
 -keep class in.shriradhakrishnasharnam.anveshaka.agni.media.** { *; }
+-keep class in.shriradhakrishnasharnam.anveshaka.agni.vpn.** { *; }
 -keep class in.shriradhakrishnasharnam.anveshaka.agni.updater.** { *; }
 
 # Keep org.json and coroutines

@@ -27,6 +27,13 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
+    <queries>
+        <package android:name="org.torproject.android" />
+        <package android:name="ch.protonvpn.android" />
+        <package android:name="org.mozilla.firefox.vpn" />
+        <package android:name="com.wireguard.android" />
+    </queries>
+
     <application
         android:name=".ShriAnveshakaAgniApp"
         android:allowBackup="true"

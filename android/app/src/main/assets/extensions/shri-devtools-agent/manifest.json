@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
-  "name": "Shri Anveshaka Agni DevTools Agent",
-  "version": "1.0.0",
-  "description": "Privileged built-in GeckoView CDP bridge agent for on-device Developer Tools, network inspection, cookie audit, and accessibility overlays.",
+  "name": "Shri Anveshaka Agni Engine Bridge",
+  "version": "2.0.0",
+  "description": "Privileged built-in GeckoView extension powering on-device DevTools (Console, Elements, Network, Sources, Storage), AMO desktop theme installer, proxy routing, zoom, offline Reader Mode (Readability.js), and high-contrast grayscale.",
   "browser_specific_settings": {
     "gecko": {
       "id": "shri-devtools-agent@shriradhakrishnasharnam.in",
@@ -11,13 +11,15 @@
   },
   "permissions": [
     "<all_urls>",
+    "geckoViewAddons",
+    "nativeMessaging",
+    "nativeMessagingFromContent",
     "webRequest",
+    "webRequestBlocking",
     "cookies",
     "storage",
     "tabs",
-    "geckoViewAddons",
-    "nativeMessaging",
-    "nativeMessagingFromContent"
+    "proxy"
   ],
   "background": {
     "scripts": ["background.js"],
@@ -25,10 +27,16 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "matches": ["*://addons.mozilla.org/*"],
+      "js": ["amo-desktop.js"],
       "run_at": "document_start",
-      "all_frames": true
+      "all_frames": false
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["Readability.js", "content.js"],
+      "run_at": "document_start",
+      "all_frames": false
     }
   ]
 }

@@ -41,6 +41,18 @@ enum class DoHMode(val id: String, val trrMode: Int) {
     }
 }
 
+enum class DoHPreset(val id: String, val label: String, val uri: String) {
+    QUAD9("quad9", "Quad9", "https://dns.quad9.net/dns-query"),
+    CLOUDFLARE("cloudflare", "Cloudflare", "https://cloudflare-dns.com/dns-query"),
+    MULLVAD("mullvad", "Mullvad", "https://dns.mullvad.net/dns-query"),
+    NEXTDNS("nextdns", "NextDNS", "https://dns.nextdns.io/"),
+    CUSTOM("custom", "Custom", "");
+
+    companion object {
+        fun fromId(id: String): DoHPreset = entries.firstOrNull { it.id == id } ?: QUAD9
+    }
+}
+
 enum class ThemeMode(val id: String) {
     SYSTEM("system"),
     LIGHT("light"),
@@ -53,8 +65,102 @@ enum class ThemeMode(val id: String) {
 
 enum class DevToolsDockMode {
     BOTTOM,
-    SIDE
+    SIDE,
+    FULL_SHEET
 }
+
+enum class VpnMode(val id: String) {
+    OFF("off"),
+    FREE_ORBOT_DOH("free_orbot"),
+    WIREGUARD_CONF("wireguard"),
+    BYO_PROXY("proxy");
+
+    companion object {
+        fun fromId(id: String): VpnMode = entries.firstOrNull { it.id == id } ?: OFF
+    }
+}
+
+enum class VpnProviderPreset(val id: String, val label: String) {
+    ORBOT("orbot", "Orbot (Tor)"),
+    PROTON("proton", "Proton VPN"),
+    MOZILLA("mozilla", "Mozilla VPN"),
+    CUSTOM("custom", "Custom");
+
+    companion object {
+        fun fromId(id: String): VpnProviderPreset = entries.firstOrNull { it.id == id } ?: ORBOT
+    }
+}
+
+enum class ProxyProtocol(val id: String, val label: String) {
+    SOCKS5("socks", "SOCKS5 (Remote DNS)"),
+    SOCKS4("socks4", "SOCKS4"),
+    HTTPS("https", "HTTPS"),
+    HTTP("http", "HTTP");
+
+    companion object {
+        fun fromId(id: String): ProxyProtocol = entries.firstOrNull { it.id == id } ?: SOCKS5
+    }
+}
+
+enum class SiteVpnRule(val id: String) {
+    FOLLOW_GLOBAL("follow_global"),
+    ALWAYS_ON("always_on"),
+    BYPASS("bypass");
+
+    companion object {
+        fun fromId(id: String): SiteVpnRule = entries.firstOrNull { it.id == id } ?: FOLLOW_GLOBAL
+    }
+}
+
+enum class HomepagePhotoScale(val id: String) {
+    FIT("fit"),
+    FILL("fill");
+
+    companion object {
+        fun fromId(id: String): HomepagePhotoScale = entries.firstOrNull { it.id == id } ?: FIT
+    }
+}
+
+enum class HomepagePhotoStyle(val id: String) {
+    ROUNDED_CARD("rounded"),
+    EDGE_TO_EDGE("edge");
+
+    companion object {
+        fun fromId(id: String): HomepagePhotoStyle = entries.firstOrNull { it.id == id } ?: ROUNDED_CARD
+    }
+}
+
+enum class ReaderTheme(val id: String) {
+    LIGHT("light"),
+    SEPIA("sepia"),
+    DARK("dark"),
+    GRAYSCALE("grayscale");
+
+    companion object {
+        fun fromId(id: String): ReaderTheme = entries.firstOrNull { it.id == id } ?: SEPIA
+    }
+}
+
+enum class ReaderFont(val id: String) {
+    SERIF("serif"),
+    SANS("sans"),
+    DEVANAGARI("devanagari");
+
+    companion object {
+        fun fromId(id: String): ReaderFont = entries.firstOrNull { it.id == id } ?: DEVANAGARI
+    }
+}
+
+data class ReaderArticle(
+    val title: String,
+    val byline: String,
+    val siteName: String,
+    val excerpt: String,
+    val readingTimeMinutes: Int,
+    val contentHtml: String,
+    val textContent: String,
+    val sourceUrl: String
+)
 
 data class BrowserSettings(
     val searchEngine: SearchEngine = SearchEngine.DUCKDUCKGO,
@@ -62,18 +168,44 @@ data class BrowserSettings(
     val trackingProtection: TrackingProtectionLevel = TrackingProtectionLevel.STRICT,
     val httpsOnly: Boolean = true,
     val dohMode: DoHMode = DoHMode.INCREASED,
+    val dohPreset: DoHPreset = DoHPreset.QUAD9,
     val dohUri: String = "https://dns.quad9.net/dns-query",
     val webRtcHardening: Boolean = true,
     val globalDesktopMode: Boolean = false,
     val grayscaleMode: Boolean = false,
+    val eInkContrastMode: Boolean = false,
+    val forceEnableZoom: Boolean = true,
     val readerModeDefault: Boolean = false,
+    val readerTheme: ReaderTheme = ReaderTheme.SEPIA,
+    val readerFont: ReaderFont = ReaderFont.DEVANAGARI,
+    val readerFontSizeSp: Int = 18,
+    val readerLineHeightMultiplier: Float = 1.65f,
+    val readerMaxWidthDp: Int = 720,
     val defaultZoomPercent: Int = 100,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val remoteDebuggingEnabled: Boolean = false,
+    val deleteOnQuit: Boolean = false,
     val languageTag: String = "en",
+    val showQuickLinks: Boolean = true,
+    val homepageUrl: String = BrowserTabState.ABOUT_HOME,
     val tabBarBgImagePath: String? = null,
     val tabBarBgVersion: Long = 0L,
-    val tabBarBgDimAlpha: Float = 0.45f
+    val tabBarBgDimAlpha: Float = 0.45f,
+    val homePhotoPath: String? = null,
+    val homePhotoVersion: Long = 0L,
+    val homePhotoScale: HomepagePhotoScale = HomepagePhotoScale.FIT,
+    val homePhotoStyle: HomepagePhotoStyle = HomepagePhotoStyle.ROUNDED_CARD,
+    val homePhotoDimAlpha: Float = 0.0f,
+    val homePhotoSyncGrayscale: Boolean = true,
+    // VPN / Privacy Routing (ALWAYS OFF by default on fresh install!)
+    val vpnEnabled: Boolean = false,
+    val vpnMode: VpnMode = VpnMode.OFF,
+    val vpnPreset: VpnProviderPreset = VpnProviderPreset.ORBOT,
+    val proxyProtocol: ProxyProtocol = ProxyProtocol.SOCKS5,
+    val proxyHost: String = "",
+    val proxyPort: Int = 0,
+    val proxyUsername: String = "",
+    val proxyDns: Boolean = true
 )
 
 data class Bookmark(

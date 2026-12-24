@@ -194,4 +194,66 @@
     <string name="theme_applied_toast">वर्णयोजना प्रयुक्ता: %1$s</string>
     <string name="theme_install_failed">वर्णयोजना-संस्थापनं विफलम्: %1$s</string>
     <string name="theme_reset_done">मूल-श्री-अग्नि-वर्णयोजना पुनःस्थापिता</string>
+
+    <string name="history">इतिवृत्तम्</string>
+    <string name="no_history">अद्यापि किमपि इतिवृत्तं नास्ति।</string>
+    <string name="grayscale_short">धूसरवर्णः</string>
+    <string name="eink_contrast_mode">अति-वैषम्य-ई-इंक-पठनप्रकारः</string>
+    <string name="extensions_and_themes">विस्ताराः वर्णयोजनाश्च</string>
+    <string name="extensions_themes_subtitle">.xpi विस्तारान् डेस्कटॉप्-फ़ायरफ़ॉक्स-वर्णयोजनाश्च संस्थापयतु</string>
+    <string name="devtools_subtitle_short">Console • Elements • Network • Sources</string>
+    <string name="settings_search_hint">विन्यासम् अन्विष्यताम्…</string>
+    <string name="customize_homepage">गृहपृष्ठं संस्करोतु</string>
+    <string name="show_quick_links">शीघ्रसंकेत-जालं दर्शयतु</string>
+    <string name="desktop_firefox_experience">डेस्कटॉप्-फ़ायरफ़ॉक्स-अनुभवः (वैश्विक-UA)</string>
+    <string name="default_page_zoom">मूल-पृष्ठ-विवर्धनम्</string>
+    <string name="force_enable_zoom">सर्वेषु पृष्ठेषु पिञ्च्-विवर्धनं सक्षमं करोतु</string>
+    <string name="delete_on_quit">निर्गमनसमये अन्वेषणदत्तांशं मार्जयतु</string>
+    <string name="advanced_dev_section">उन्नत-विकासक-उपकरणानि</string>
+
+    <string name="home_photo_title">गृहपृष्ठ-प्रदर्शन-चित्रम्</string>
+    <string name="home_photo_choose">गृहचित्रं चिनुत</string>
+    <string name="home_photo_change">गृहचित्रं परिवर्तयतु</string>
+    <string name="home_photo_remove">निष्कासयतु / रिक्तं करोतु</string>
+    <string name="home_photo_fit">समीचीनम् (पूर्णम्)</string>
+    <string name="home_photo_fill">पूरितम् (कर्तितम्)</string>
+    <string name="home_photo_rounded">वर्तुल-पत्रम्</string>
+    <string name="home_photo_edge">पर्यन्तात् पर्यन्तम्</string>
+    <string name="home_photo_dim">मान्द्यम् / रात्रि-सुखम्</string>
+    <string name="home_photo_sync_gray">धूसरवर्ण-प्रकारेण सह समन्वयः</string>
+    <string name="home_photo_applied">गृहचित्रम् अद्यतनीकृतम्</string>
+    <string name="home_photo_removed">गृहचित्रं निष्कासितम्</string>
+
+    <string name="exit_reader">पठनप्रकारं त्यजतु</string>
+    <string name="reader_read_aloud">उच्चैः पठतु</string>
+    <string name="reader_appearance">पठन-स्वरूपम्</string>
+
+    <string name="vpn_title">VPN गोपनीयता-मार्गश्च</string>
+    <string name="vpn_routing_mode">मार्ग-प्रकारः</string>
+    <string name="vpn_mode_off">निष्क्रियम्</string>
+    <string name="vpn_mode_free_orbot">निःशुल्कम्: Orbot + DoH</string>
+    <string name="vpn_mode_wireguard">WireGuard (.conf)</string>
+    <string name="vpn_mode_proxy">स्वकीयः प्रॉक्सी</string>
+    <string name="vpn_state_off">निष्क्रियम् / साक्षात्</string>
+    <string name="vpn_state_system">प्रणाली-VPN सक्रियम्</string>
+    <string name="vpn_state_orbot_active">Orbot (Tor) द्वारा सुरक्षितम्</string>
+    <string name="vpn_state_orbot_waiting">Orbot प्रतीक्षते (पोर्ट 9050)</string>
+    <string name="vpn_state_wireguard">WireGuard विन्यासः सज्जः</string>
+    <string name="vpn_state_proxy">प्रॉक्सी द्वारा सुरक्षितम्</string>
+    <string name="vpn_system_detected_note">बाह्यं Android VPN सक्रियम् अस्ति।</string>
+    <string name="vpn_honest_subtitle">मूलतः निष्क्रियम्। WebExtension प्रॉक्सी वा बाह्य-WireGuard-अन्प्रयोगः।</string>
+    <string name="vpn_free_card_title">निःशुल्क-प्रणाली (Orbot / Tor + कूटित-DoH)</string>
+    <string name="vpn_free_card_desc">कूटित-DoH केवलं DNS रक्षति (IP न गोपयति)। Tor मार्गाय Orbot आरभताम्।</string>
+    <string name="vpn_orbot_not_running">Orbot संस्थापितम् परं 127.0.0.1:9050 मध्ये न सक्रियम्।</string>
+    <string name="vpn_orbot_not_installed">Orbot न संस्थापितम्। अधः Orbot वा Proton VPN चिनुत।</string>
+    <string name="vpn_open_orbot">Orbot उद्घाटयतु</string>
+    <string name="vpn_wg_title">WireGuard विन्यासः समर्पणं च</string>
+    <string name="vpn_wg_handoff_note">किमपि WireGuard .conf आयात्य सत्यापयतु तथा आधिकारिक-WireGuard-अनुप्रयोगे उद्घाटयतु।</string>
+    <string name="vpn_mozilla_honest_note">सूचना: Mozilla VPN निःशुल्कस्तराय आधिकारिक-फ़ायरफ़ॉक्स-FxA-टोकनं आवश्यकम्।</string>
+    <string name="vpn_import_conf">.conf आयातं करोतु</string>
+    <string name="vpn_handoff_wireguard">WireGuard मध्ये उद्घाटयतु</string>
+    <string name="vpn_proxy_title">स्वकीयः प्रॉक्सी (BYO Proxy)</string>
+    <string name="vpn_site_rule">प्रति-जालपृष्ठ-नियमः</string>
+    <string name="vpn_verify_ip">निर्गम-IP सत्यापयतु</string>
+    <string name="vpn_check_now">अधुना परीक्षताम्</string>
 </resources>

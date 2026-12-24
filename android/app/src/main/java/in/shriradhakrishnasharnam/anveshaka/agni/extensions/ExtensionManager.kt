@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebExtension
 import org.mozilla.geckoview.WebExtensionController
 import java.io.File
@@ -41,7 +42,7 @@ class ExtensionManager(
     private val context: Context,
     private val runtime: GeckoRuntime,
     private val themeManager: FirefoxThemeManager,
-    private val onAgentMessage: (JSONObject) -> Unit,
+    private val onAgentMessage: (type: String, reqId: String, payload: JSONObject) -> Unit,
     val onOpenUrlInTab: (String) -> Unit,
     private val onThemeApplied: (AgniFirefoxTheme) -> Unit = {},
     private val onToast: (String) -> Unit = {}
@@ -49,8 +50,10 @@ class ExtensionManager(
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val controller: WebExtensionController = runtime.webExtensionController
     private val webExtensions = ConcurrentHashMap<String, WebExtension>()
-    private val blobCallbacks = ConcurrentHashMap<String, (Boolean, String?, String?, String?) -> Unit>()
+    private val responseCallbacks = ConcurrentHashMap<String, (JSONObject) -> Unit>()
+    private var builtInExtension: WebExtension? = null
     private var nativePort: WebExtension.Port? = null
+    private val attachedSessions = ConcurrentHashMap.newKeySet<GeckoSession>()
 
     private val _extensions = MutableStateFlow<List<InstalledExtensionInfo>>(emptyList())
     val extensions: StateFlow<List<InstalledExtensionInfo>> = _extensions.asStateFlow()
@@ -61,8 +64,8 @@ class ExtensionManager(
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
-    private val _activePopupUrl = MutableStateFlow<String?>(null)
-    val activePopupUrl: StateFlow<String?> = _activePopupUrl.asStateFlow()
+    private val _agentReady = MutableStateFlow(false)
+    val agentReady: StateFlow<Boolean> = _agentReady.asStateFlow()
 
     init {
         runCatching {
@@ -102,63 +105,86 @@ class ExtensionManager(
         }
     }
 
-    fun installBuiltInDevToolsAgent() {
-        // Verify asset manifest exists before attempting GeckoView install
+    private fun createMessageDelegate(): WebExtension.MessageDelegate =
+        object : WebExtension.MessageDelegate {
+            override fun onConnect(port: WebExtension.Port) {
+                nativePort = port
+                _agentReady.value = true
+                port.setDelegate(object : WebExtension.PortDelegate {
+                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                        handleRawAgentMessage(message)
+                    }
+
+                    override fun onDisconnect(port: WebExtension.Port) {
+                        if (nativePort == port) {
+                            nativePort = null
+                            _agentReady.value = false
+                        }
+                    }
+                })
+            }
+
+            override fun onMessage(
+                nativeApp: String,
+                message: Any,
+                sender: WebExtension.MessageSender
+            ): GeckoResult<Any>? {
+                handleRawAgentMessage(message)
+                return null
+            }
+        }
+
+    private fun handleRawAgentMessage(message: Any) {
+        runCatching {
+            val json = when (message) {
+                is JSONObject -> message
+                is String -> JSONObject(message)
+                else -> return
+            }
+            val type = json.optString("type")
+            val reqId = json.optString("id")
+            val payload = json.optJSONObject("payload") ?: JSONObject()
+
+            if (type == "agent_ready") {
+                _agentReady.value = true
+            }
+            if (type == "install_amo_theme") {
+                val xpiUrl = payload.optString("xpiUrl")
+                if (xpiUrl.isNotBlank()) {
+                    installXpiFromUrlAsync(xpiUrl, forceThemeHint = true)
+                }
+                return
+            }
+            if (reqId.isNotBlank()) {
+                responseCallbacks.remove(reqId)?.invoke(payload)
+            }
+            onAgentMessage(type, reqId, payload)
+        }.onFailure { err ->
+            Log.w(TAG, "Agent message parse error: ${err.message}")
+        }
+    }
+
+    fun installBuiltInDevToolsAgent(onReady: () -> Unit = {}) {
         val manifestOk = runCatching {
             context.assets.open("extensions/shri-devtools-agent/manifest.json").use { true }
         }.getOrDefault(false)
         if (!manifestOk) {
-            Log.w(TAG, "Built-in DevTools agent assets missing; skipping")
+            Log.w(TAG, "Built-in extension assets missing; skipping")
             return
         }
 
         val attach: (WebExtension?) -> Unit = { ext ->
             if (ext != null) {
+                builtInExtension = ext
                 runCatching {
-                    ext.setMessageDelegate(
-                        object : WebExtension.MessageDelegate {
-                            override fun onConnect(port: WebExtension.Port) {
-                                nativePort = port
-                                port.setDelegate(object : WebExtension.PortDelegate {
-                                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
-                                        runCatching {
-                                            val json = when (message) {
-                                                is JSONObject -> message
-                                                is String -> JSONObject(message)
-                                                else -> null
-                                            }
-                                            if (json != null) {
-                                                if (json.optString("type") == "blob_data") {
-                                                    val reqId = json.optString("requestId")
-                                                    val cb = blobCallbacks.remove(reqId)
-                                                    cb?.invoke(
-                                                        json.optBoolean("ok", false),
-                                                        json.optString("dataUrl").takeIf { it.isNotBlank() },
-                                                        json.optString("mimeType").takeIf { it.isNotBlank() },
-                                                        json.optString("error").takeIf { it.isNotBlank() }
-                                                    )
-                                                } else {
-                                                    onAgentMessage(json)
-                                                }
-                                            }
-                                        }.onFailure { err ->
-                                            Log.w(TAG, "Agent message error: ${err.message}")
-                                        }
-                                    }
-
-                                    override fun onDisconnect(port: WebExtension.Port) {
-                                        if (nativePort == port) nativePort = null
-                                    }
-                                })
-                            }
-                        },
-                        NATIVE_APP_ID
-                    )
-                    Log.i(TAG, "Built-in DevTools agent ready: ${ext.id}")
-                    refreshList()
+                    ext.setMessageDelegate(createMessageDelegate(), NATIVE_APP_ID)
                 }.onFailure { err ->
-                    CrashLogger.recordNonFatal(context, "ExtensionManager.attachAgent", err)
+                    CrashLogger.recordNonFatal(context, "ExtensionManager.bgDelegate", err)
                 }
+                // Bind per-session content delegate to any sessions created before extension resolved
+                attachedSessions.forEach { session -> attachSessionDelegateInternal(session, ext) }
+                refreshList()
+                onReady()
             }
         }
 
@@ -169,7 +195,7 @@ class ExtensionManager(
                     Log.w(TAG, "ensureBuiltIn failed, trying installBuiltIn: ${err?.message}")
                     runCatching {
                         controller.installBuiltIn(BUILT_IN_AGENT_URI).accept(
-                            { fallbackExt -> attach(fallbackExt) },
+                            { fallback -> attach(fallback) },
                             { fallbackErr ->
                                 CrashLogger.recordNonFatal(context, "ExtensionManager.installBuiltIn", fallbackErr)
                             }
@@ -184,11 +210,57 @@ class ExtensionManager(
         }
     }
 
-    fun sendToDevToolsAgent(payload: JSONObject) {
+    /**
+     * MUST be called on every created/recovered GeckoSession so content-script messages
+     * reach native Kotlin on GeckoView 162.
+     */
+    fun attachSessionDelegate(session: GeckoSession) {
+        attachedSessions.add(session)
+        builtInExtension?.let { ext -> attachSessionDelegateInternal(session, ext) }
+    }
+
+    fun detachSessionDelegate(session: GeckoSession) {
+        attachedSessions.remove(session)
+    }
+
+    private fun attachSessionDelegateInternal(session: GeckoSession, ext: WebExtension) {
         runCatching {
-            nativePort?.postMessage(payload)
-        }.onFailure {
-            Log.d(TAG, "Native port unavailable: ${it.message}")
+            session.webExtensionController.setMessageDelegate(ext, createMessageDelegate(), NATIVE_APP_ID)
+        }.onFailure { err ->
+            Log.d(TAG, "Session messageDelegate attach skipped: ${err.message}")
+        }
+    }
+
+    fun sendCommand(
+        type: String,
+        payload: JSONObject = JSONObject(),
+        tabId: String = "",
+        onReply: ((JSONObject) -> Unit)? = null
+    ): Boolean {
+        val port = nativePort ?: run {
+            onReply?.invoke(
+                JSONObject()
+                    .put("ok", false)
+                    .put("error", "Extension bridge not connected (try exiting Safe Mode or reloading)")
+            )
+            return false
+        }
+        val reqId = UUID.randomUUID().toString()
+        if (onReply != null) {
+            responseCallbacks[reqId] = onReply
+        }
+        val message = JSONObject()
+            .put("id", reqId)
+            .put("tabId", tabId)
+            .put("type", type)
+            .put("payload", payload)
+        return runCatching {
+            port.postMessage(message)
+            true
+        }.getOrElse { err ->
+            responseCallbacks.remove(reqId)
+            onReply?.invoke(JSONObject().put("ok", false).put("error", err.message ?: "postMessage failed"))
+            false
         }
     }
 
@@ -197,22 +269,16 @@ class ExtensionManager(
         blobUrl: String,
         onResult: (ok: Boolean, dataUrl: String?, mimeType: String?, error: String?) -> Unit
     ) {
-        if (nativePort == null) {
-            onResult(false, null, null, "Blob extraction agent unavailable (try exiting Safe Mode)")
-            return
-        }
-        val reqId = UUID.randomUUID().toString()
-        blobCallbacks[reqId] = onResult
         val payload = JSONObject()
-            .put("type", "extract_blob")
-            .put("requestId", reqId)
             .put("tabUrl", tabUrl)
             .put("blobUrl", blobUrl)
-        runCatching {
-            nativePort?.postMessage(payload)
-        }.onFailure { err ->
-            blobCallbacks.remove(reqId)
-            onResult(false, null, null, err.message ?: "Failed to request blob data")
+        sendCommand("extract_blob", payload) { res ->
+            onResult(
+                res.optBoolean("ok", false),
+                res.optString("dataUrl").takeIf { it.isNotBlank() },
+                res.optString("mimeType").takeIf { it.isNotBlank() },
+                res.optString("error").takeIf { it.isNotBlank() }
+            )
         }
     }
 
@@ -267,14 +333,15 @@ class ExtensionManager(
         installXpiFromUrl(resolved.url, forceThemeHint = resolved.isStaticTheme)
     }
 
-    fun installXpiFromUrlAsync(url: String) {
+    fun installXpiFromUrlAsync(url: String, forceThemeHint: Boolean = false) {
         ioScope.launch {
             val resolved = resolveAmoDownloadInfo(url.trim())
-            installXpiFromUrl(resolved.url, forceThemeHint = resolved.isStaticTheme)
+            installXpiFromUrl(resolved.url, forceThemeHint = forceThemeHint || resolved.isStaticTheme)
         }
     }
 
     private suspend fun installXpiFromUrl(url: String, forceThemeHint: Boolean = false) {
+        withContext(Dispatchers.Main) { onToast("Downloading .xpi package…") }
         val tempFile = withContext(Dispatchers.IO) {
             runCatching {
                 val cacheDir = File(context.cacheDir, "extensions").apply { mkdirs() }
@@ -285,7 +352,7 @@ class ExtensionManager(
                     instanceFollowRedirects = true
                     setRequestProperty(
                         "User-Agent",
-                        "Mozilla/5.0 (Android; GeckoView) ShriAnveshakaAgni"
+                        "Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0"
                     )
                 }
                 try {
@@ -346,34 +413,10 @@ class ExtensionManager(
     private suspend fun routeInspectedXpiFile(file: File, forceThemeHint: Boolean) {
         val inspection = withContext(Dispatchers.IO) { FirefoxThemeManager.inspectXpiType(file) }
         when (inspection) {
-            is XpiInspectionResult.Theme -> {
-                val res = themeManager.installThemeFromXpi(file)
-                runCatching { file.delete() }
-                withContext(Dispatchers.Main) {
-                    res.onSuccess { theme ->
-                        _statusMessage.value = "Theme applied: ${theme.name}"
-                        onThemeApplied(theme)
-                        onToast("Theme applied: ${theme.name}")
-                    }.onFailure { err ->
-                        _statusMessage.value = "Theme install failed: ${err.message}"
-                        onToast("Theme install failed: ${err.message}")
-                    }
-                }
-            }
+            is XpiInspectionResult.Theme -> applyThemeFile(file)
             is XpiInspectionResult.Extension -> {
                 if (forceThemeHint) {
-                    val res = themeManager.installThemeFromXpi(file)
-                    runCatching { file.delete() }
-                    withContext(Dispatchers.Main) {
-                        res.onSuccess { theme ->
-                            _statusMessage.value = "Theme applied: ${theme.name}"
-                            onThemeApplied(theme)
-                            onToast("Theme applied: ${theme.name}")
-                        }.onFailure { err ->
-                            _statusMessage.value = "Theme install failed: ${err.message}"
-                            onToast("Theme install failed: ${err.message}")
-                        }
-                    }
+                    applyThemeFile(file)
                     return
                 }
                 val fileUri = Uri.fromFile(file).toString()
@@ -408,6 +451,26 @@ class ExtensionManager(
                     _statusMessage.value = "Invalid .xpi: ${inspection.reason}"
                     onToast("Invalid .xpi: ${inspection.reason}")
                 }
+            }
+        }
+    }
+
+    private suspend fun applyThemeFile(file: File) {
+        val res = themeManager.installThemeFromXpi(file)
+        runCatching { file.delete() }
+        withContext(Dispatchers.Main) {
+            res.onSuccess { theme ->
+                val note = if (theme.themeFrameImagePath == null && theme.effectiveFrameColor == null) {
+                    "Theme applied (fallback colors; SVG-only theme)"
+                } else {
+                    "Theme applied: ${theme.name}"
+                }
+                _statusMessage.value = note
+                onThemeApplied(theme)
+                onToast(note)
+            }.onFailure { err ->
+                _statusMessage.value = "Theme install failed: ${err.message}"
+                onToast("Theme install failed: ${err.message}")
             }
         }
     }
@@ -455,18 +518,9 @@ class ExtensionManager(
         }
     }
 
-    fun openPopup(id: String) {
-        val ext = webExtensions[id] ?: return
-        val url = ext.metaData?.optionsPageUrl ?: "moz-extension://${ext.id}/popup.html"
-        _activePopupUrl.value = url
-    }
-
-    fun dismissPopup() {
-        _activePopupUrl.value = null
-    }
-
-    fun clearStatusMessage() {
-        _statusMessage.value = null
+    fun getPopupUrl(id: String): String {
+        val ext = webExtensions[id] ?: return "moz-extension://$id/popup.html"
+        return ext.metaData?.optionsPageUrl ?: "moz-extension://${ext.id}/popup.html"
     }
 
     private data class AmoResolvedInfo(val url: String, val isStaticTheme: Boolean)
@@ -516,10 +570,10 @@ class ExtensionManager(
     }
 
     companion object {
-        private const val TAG = "ShriExtensionManager"
+        private const val TAG = "AgniExtensionManager"
         private const val BUILT_IN_AGENT_URI = "resource://android/assets/extensions/shri-devtools-agent/"
         private const val BUILT_IN_AGENT_ID = "shri-devtools-agent@shriradhakrishnasharnam.in"
-        private const val NATIVE_APP_ID = "shri_devtools"
+        const val NATIVE_APP_ID = "agni_devtools"
         private const val MAX_XPI_BYTES = 50L * 1024L * 1024L
     }
 }

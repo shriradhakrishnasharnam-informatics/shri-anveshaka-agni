@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.lifecycleScope
 import `in`.shriradhakrishnasharnam.anveshaka.agni.crash.CrashLogger
@@ -35,6 +36,8 @@ import `in`.shriradhakrishnasharnam.anveshaka.agni.data.TabManager
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.BrowserScreen
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.CrashRecoveryDialog
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.theme.ShriAnveshakaAgniTheme
+import `in`.shriradhakrishnasharnam.anveshaka.agni.vpn.VpnPrivacyManager
+import `in`.shriradhakrishnasharnam.anveshaka.agni.vpn.WireGuardConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,6 +48,7 @@ import java.io.FileOutputStream
 class MainActivity : AppCompatActivity() {
 
     private lateinit var app: ShriAnveshakaAgniApp
+    private var vpnManager: VpnPrivacyManager? = null
     private var tabManager: TabManager? = null
     private var pendingSitePermission by mutableStateOf<SitePermissionPrompt?>(null)
     private var pendingContextMenu by mutableStateOf<ContextMenuTarget?>(null)
@@ -71,11 +75,8 @@ class MainActivity : AppCompatActivity() {
     ) { uri: Uri? ->
         val tm = tabManager
         if (uri != null && tm != null) {
-            runCatching {
-                tm.extensionManager.installLocalXpi(uri)
-            }.onFailure { err ->
-                toast("Extension import failed: ${err.message}")
-            }
+            runCatching { tm.extensionManager.installLocalXpi(uri) }
+                .onFailure { err -> toast("Extension import failed: ${err.message}") }
         }
     }
 
@@ -85,11 +86,8 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) {
             lifecycleScope.launch {
                 val res = app.themeManager.installThemeFromUri(uri)
-                res.onSuccess { theme ->
-                    toast(getString(R.string.theme_applied_toast, theme.name))
-                }.onFailure { err ->
-                    toast(getString(R.string.theme_install_failed, err.message ?: "invalid .xpi"))
-                }
+                res.onSuccess { theme -> toast(getString(R.string.theme_applied_toast, theme.name)) }
+                    .onFailure { err -> toast(getString(R.string.theme_install_failed, err.message ?: "invalid .xpi")) }
             }
         }
     }
@@ -97,8 +95,48 @@ class MainActivity : AppCompatActivity() {
     private val pickTabBarImageLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
+        if (uri != null) saveSampledImage(uri, File(filesDir, TAB_BAR_BG_FILENAME), 1920) { path ->
+            if (path != null) {
+                app.store.updateSettings { it.copy(tabBarBgImagePath = path, tabBarBgVersion = System.currentTimeMillis()) }
+                toast(getString(R.string.tab_bar_bg_applied))
+            } else toast(getString(R.string.tab_bar_bg_error))
+        }
+    }
+
+    private val pickHomePhotoLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
         if (uri != null) {
-            saveTabBarBackgroundImage(uri)
+            val dir = File(filesDir, "homepage").apply { mkdirs() }
+            saveSampledImage(uri, File(dir, "custom_showcase.jpg"), 1600) { path ->
+                if (path != null) {
+                    app.store.updateSettings { it.copy(homePhotoPath = path, homePhotoVersion = System.currentTimeMillis()) }
+                    toast(getString(R.string.home_photo_applied))
+                } else toast(getString(R.string.tab_bar_bg_error))
+            }
+        }
+    }
+
+    private val pickWireGuardConfLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val vm = vpnManager
+        if (uri != null && vm != null) {
+            lifecycleScope.launch {
+                val parsed = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val raw = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: error("Cannot read .conf file")
+                        vm.parseWireGuardConf(raw).getOrThrow()
+                    }
+                }
+                parsed.onSuccess { cfg ->
+                    vm.saveWireGuardConfig(cfg)
+                    toast("WireGuard .conf imported & validated")
+                }.onFailure { err ->
+                    toast("Invalid WireGuard .conf: ${err.message}")
+                }
+            }
         }
     }
 
@@ -108,13 +146,9 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) {
             runCatching {
                 val json = app.store.exportBookmarksJson()
-                contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(json.toByteArray(Charsets.UTF_8))
-                }
+                contentResolver.openOutputStream(uri)?.use { out -> out.write(json.toByteArray(Charsets.UTF_8)) }
                 toast(getString(R.string.bookmark_added))
-            }.onFailure { err ->
-                toast("Export failed: ${err.message}")
-            }
+            }.onFailure { err -> toast("Export failed: ${err.message}") }
         }
     }
 
@@ -126,9 +160,7 @@ class MainActivity : AppCompatActivity() {
                 val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val count = app.store.importBookmarksJson(json)
                 toast("Imported $count bookmarks")
-            }.onFailure { err ->
-                toast("Import failed: ${err.message}")
-            }
+            }.onFailure { err -> toast("Import failed: ${err.message}") }
         }
     }
 
@@ -136,10 +168,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         app = application as ShriAnveshakaAgniApp
+        vpnManager = VpnPrivacyManager(this)
         CrashLogger.lastScreen = "MainActivity"
         CrashLogger.lastAction = "onCreate"
 
-        // If a previous crash log exists, prompt user BEFORE initializing extensions/CDP/themes
         if (CrashLogger.hasCrashLog(this)) {
             pendingCrashLog = CrashLogger.readCrashLog(this)
         } else {
@@ -167,11 +199,8 @@ class MainActivity : AppCompatActivity() {
                                 val res = withContext(Dispatchers.IO) {
                                     CrashLogger.saveCrashLogToDownloads(this@MainActivity, crashText)
                                 }
-                                res.onSuccess { path ->
-                                    toast(getString(R.string.crash_log_saved, path))
-                                }.onFailure { err ->
-                                    toast(getString(R.string.crash_log_save_failed, err.message ?: "error"))
-                                }
+                                res.onSuccess { path -> toast(getString(R.string.crash_log_saved, path)) }
+                                    .onFailure { err -> toast(getString(R.string.crash_log_save_failed, err.message ?: "error")) }
                             }
                         },
                         onSafeModeStart = {
@@ -200,74 +229,62 @@ class MainActivity : AppCompatActivity() {
                         onDismissSitePermission = { pendingSitePermission = null },
                         onDismissContextMenu = { pendingContextMenu = null },
                         onPickLocalXpi = {
-                            runCatching {
-                                pickXpiLauncher.launch(arrayOf("application/x-xpinstall", "application/zip", "*/*"))
-                            }.onFailure { err ->
-                                toast("Cannot open file picker: ${err.message}")
-                            }
+                            runCatching { pickXpiLauncher.launch(arrayOf("application/x-xpinstall", "application/zip", "*/*")) }
+                                .onFailure { toast("Cannot open file picker: ${it.message}") }
                         },
                         onPickLocalThemeXpi = {
-                            runCatching {
-                                pickThemeXpiLauncher.launch(arrayOf("application/x-xpinstall", "application/zip", "*/*"))
-                            }.onFailure { err ->
-                                toast("Cannot open theme picker: ${err.message}")
-                            }
+                            runCatching { pickThemeXpiLauncher.launch(arrayOf("application/x-xpinstall", "application/zip", "*/*")) }
+                                .onFailure { toast("Cannot open theme picker: ${it.message}") }
                         },
                         onApplyTheme = { themeId ->
                             app.themeManager.applyTheme(themeId)
-                            if (themeId == "default") {
-                                toast(getString(R.string.theme_reset_done))
-                            }
+                            if (themeId == "default") toast(getString(R.string.theme_reset_done))
                         },
-                        onDeleteTheme = { themeId ->
-                            app.themeManager.deleteTheme(themeId)
-                        },
+                        onDeleteTheme = { themeId -> app.themeManager.deleteTheme(themeId) },
                         onResetTheme = {
                             app.themeManager.resetToDefault()
                             toast(getString(R.string.theme_reset_done))
                         },
                         onPickTabBarImage = {
-                            runCatching {
-                                pickTabBarImageLauncher.launch(arrayOf("image/*"))
-                            }.onFailure { err ->
-                                toast("Cannot open image picker: ${err.message}")
-                            }
+                            runCatching { pickTabBarImageLauncher.launch(arrayOf("image/*")) }
+                                .onFailure { toast("Cannot open image picker: ${it.message}") }
                         },
                         onResetTabBarImage = { resetTabBarBackgroundImage() },
+                        onPickHomePhoto = {
+                            runCatching { pickHomePhotoLauncher.launch(arrayOf("image/*")) }
+                                .onFailure { toast("Cannot open photo picker: ${it.message}") }
+                        },
+                        onResetHomePhoto = { resetHomePhoto() },
+                        onPickWireGuardConf = {
+                            runCatching { pickWireGuardConfLauncher.launch(arrayOf("*/*")) }
+                                .onFailure { toast("Cannot open .conf picker: ${it.message}") }
+                        },
+                        onShareWireGuardConf = { cfg -> shareWireGuardConf(cfg) },
                         onExportBookmarks = {
-                            runCatching {
-                                exportBookmarksLauncher.launch("shri-anveshaka-agni-bookmarks.json")
-                            }.onFailure { err ->
-                                toast("Export failed: ${err.message}")
-                            }
+                            runCatching { exportBookmarksLauncher.launch("shri-anveshaka-agni-bookmarks.json") }
+                                .onFailure { toast("Export failed: ${it.message}") }
                         },
                         onImportBookmarks = {
-                            runCatching {
-                                importBookmarksLauncher.launch(arrayOf("application/json", "text/plain"))
-                            }.onFailure { err ->
-                                toast("Import failed: ${err.message}")
-                            }
+                            runCatching { importBookmarksLauncher.launch(arrayOf("application/json", "text/plain")) }
+                                .onFailure { toast("Import failed: ${it.message}") }
                         },
                         onApplyPrivacySettings = {
                             runCatching { app.applyPrivacySettings() }
-                                .onFailure { err -> toast("Privacy update notice: ${err.message}") }
+                                .onFailure { toast("Privacy update notice: ${it.message}") }
+                            tm.pushProxyConfigToExtension()
+                            tm.applyGrayscaleToActivePages()
                         },
                         onLanguageChange = { langTag ->
                             runCatching {
                                 app.store.updateSettings { it.copy(languageTag = langTag) }
-                                AppCompatDelegate.setApplicationLocales(
-                                    LocaleListCompat.forLanguageTags(langTag)
-                                )
-                            }.onFailure { err ->
-                                toast("Language switch notice: ${err.message}")
-                            }
+                                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(langTag))
+                            }.onFailure { toast("Language switch notice: ${it.message}") }
                         },
                         onRestartNormalMode = {
                             CrashLogger.clearCrashLog(this@MainActivity)
-                            val restart = Intent(this@MainActivity, MainActivity::class.java).apply {
+                            startActivity(Intent(this@MainActivity, MainActivity::class.java).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            startActivity(restart)
+                            })
                             finish()
                         },
                         onToast = { msg -> toast(msg) }
@@ -281,53 +298,34 @@ class MainActivity : AppCompatActivity() {
         if (browserReady && tabManager != null) return
         safeModeRunning = safeMode
         CrashLogger.isSafeModeActive = safeMode
-        CrashLogger.lastAction = "initBrowser(safeMode=$safeMode)"
-
-        if (safeMode) {
-            app.themeManager.safeRestoreState(forceDefault = true)
-        }
+        if (safeMode) app.themeManager.safeRestoreState(forceDefault = true)
 
         val runtime = app.getOrCreateRuntime(safeMode = safeMode)
+        val vm = vpnManager ?: VpnPrivacyManager(this).also { vpnManager = it }
         val tm = TabManager(
             context = this,
             runtime = runtime,
             store = app.store,
             themeManager = app.themeManager,
+            vpnManager = vm,
             onSitePermissionPrompt = { prompt ->
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) {
-                        pendingSitePermission = prompt
-                    }
-                }
+                runOnUiThread { if (!isFinishing && !isDestroyed) pendingSitePermission = prompt }
             },
             onAndroidPermissionsRequest = { perms, callback ->
                 runOnUiThread {
-                    if (isFinishing || isDestroyed) {
-                        runCatching { callback.reject() }
-                        return@runOnUiThread
-                    }
+                    if (isFinishing || isDestroyed) { runCatching { callback.reject() }; return@runOnUiThread }
                     pendingAndroidPermCallback = callback
-                    runCatching {
-                        requestPermissionsLauncher.launch(perms)
-                    }.onFailure {
+                    runCatching { requestPermissionsLauncher.launch(perms) }.onFailure {
                         pendingAndroidPermCallback = null
                         runCatching { callback.reject() }
                     }
                 }
             },
             onContextMenu = { target ->
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) {
-                        pendingContextMenu = target
-                    }
-                }
+                runOnUiThread { if (!isFinishing && !isDestroyed) pendingContextMenu = target }
             },
-            onThemeApplied = { _ ->
-                // StateFlow automatically updates Compose UI
-            },
-            onToast = { message ->
-                runOnUiThread { toast(message) }
-            }
+            onThemeApplied = { },
+            onToast = { msg -> runOnUiThread { toast(msg) } }
         )
         runCatching { tm.initializeBridges(safeMode = safeMode) }
             .onFailure { err ->
@@ -341,9 +339,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (browserReady) {
-            handleIncomingIntent(intent)
-        }
+        if (browserReady) handleIncomingIntent(intent)
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
@@ -353,41 +349,44 @@ class MainActivity : AppCompatActivity() {
         val path = data.path?.lowercase().orEmpty()
         runCatching {
             when {
-                path.endsWith(".xpi") || intent.type == "application/x-xpinstall" -> {
-                    tm.extensionManager.installLocalXpi(data)
-                }
-                scheme == "http" || scheme == "https" -> {
-                    tm.createTab(data.toString(), switchTo = true)
-                }
+                path.endsWith(".xpi") || intent.type == "application/x-xpinstall" -> tm.extensionManager.installLocalXpi(data)
+                scheme == "http" || scheme == "https" -> tm.createTab(data.toString(), switchTo = true)
             }
-        }.onFailure { err ->
-            toast("Could not handle link: ${err.message}")
-        }
+        }.onFailure { err -> toast("Could not handle link: ${err.message}") }
     }
 
-    private fun saveTabBarBackgroundImage(uri: Uri) {
+    private fun shareWireGuardConf(cfg: WireGuardConfig) {
+        val vm = vpnManager ?: return
+        val file = vm.exportWireGuardHandoffFile(cfg) ?: run {
+            toast("Unable to export WireGuard config")
+            return
+        }
+        runCatching {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, "Open in WireGuard"))
+        }.onFailure { err -> toast("Handoff failed: ${err.message}") }
+    }
+
+    private fun saveSampledImage(uri: Uri, outFile: File, maxDim: Int, onDone: (String?) -> Unit) {
         lifecycleScope.launch {
             val savedPath = withContext(Dispatchers.IO) {
                 runCatching {
-                    val outFile = File(filesDir, TAB_BAR_BG_FILENAME)
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    contentResolver.openInputStream(uri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream, null, bounds)
-                    }
-                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("Invalid image dimensions")
+                    contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("Invalid image")
                     var sample = 1
-                    val maxDim = 1920
-                    while ((bounds.outWidth / sample) > maxDim || (bounds.outHeight / sample) > maxDim) {
-                        sample *= 2
-                    }
+                    while ((bounds.outWidth / sample) > maxDim || (bounds.outHeight / sample) > maxDim) sample *= 2
                     val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                    val bmp = contentResolver.openInputStream(uri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream, null, opts)
-                    } ?: error("Invalid image")
-
+                    val bmp = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                        ?: error("Decode failed")
                     try {
                         FileOutputStream(outFile).use { out ->
-                            bmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                            bmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
                             out.flush()
                         }
                     } finally {
@@ -396,32 +395,20 @@ class MainActivity : AppCompatActivity() {
                     outFile.absolutePath
                 }.getOrNull()
             }
-
-            if (!isFinishing && !isDestroyed) {
-                if (savedPath != null) {
-                    app.store.updateSettings {
-                        it.copy(
-                            tabBarBgImagePath = savedPath,
-                            tabBarBgVersion = System.currentTimeMillis()
-                        )
-                    }
-                    toast(getString(R.string.tab_bar_bg_applied))
-                } else {
-                    toast(getString(R.string.tab_bar_bg_error))
-                }
-            }
+            if (!isFinishing && !isDestroyed) onDone(savedPath)
         }
     }
 
     private fun resetTabBarBackgroundImage() {
-        runCatching {
-            val f = File(filesDir, TAB_BAR_BG_FILENAME)
-            if (f.exists()) f.delete()
-        }
-        app.store.updateSettings {
-            it.copy(tabBarBgImagePath = null, tabBarBgVersion = 0L)
-        }
+        runCatching { File(filesDir, TAB_BAR_BG_FILENAME).takeIf { it.exists() }?.delete() }
+        app.store.updateSettings { it.copy(tabBarBgImagePath = null, tabBarBgVersion = 0L) }
         toast(getString(R.string.tab_bar_bg_reset_done))
+    }
+
+    private fun resetHomePhoto() {
+        runCatching { File(filesDir, "homepage/custom_showcase.jpg").takeIf { it.exists() }?.delete() }
+        app.store.updateSettings { it.copy(homePhotoPath = null, homePhotoVersion = 0L) }
+        toast(getString(R.string.home_photo_removed))
     }
 
     private fun copyToClipboard(text: String) {
@@ -433,14 +420,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(message: String) {
         if (isFinishing || isDestroyed) return
-        runCatching {
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-        }
+        runCatching { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
     }
 
     override fun onDestroy() {
         pendingAndroidPermCallback = null
+        if (app.store.settings.value.deleteOnQuit && isFinishing) {
+            runCatching { tabManager?.nuclearSessionPurge("") }
+        }
         runCatching { tabManager?.shutdown() }
+        runCatching { vpnManager?.unregister() }
         tabManager = null
         super.onDestroy()
     }
