@@ -145,4 +145,53 @@
     <string name="tab_bar_bg_reset_done">पट-पट्टिका-चित्रं मूलरूपे पुनःस्थापितम्</string>
     <string name="tab_bar_bg_error">चितं चित्रं लोडितुं न शक्यम्</string>
     <string name="action_error_prefix">क्रिया विफला</string>
+
+    <string name="crash_recovery_title">अनपेक्षिता विच्छित्तिः ज्ञाता</string>
+    <string name="crash_recovery_desc">पूर्वसत्रस्य दोष-अभिलेखः ऑफ़लाइन-रूपेण संरक्षितः। तं प्रतिलिखतु वा संरक्षतु, अथवा विस्तारान्, डेवटूल्स्-सेतुं, कस्टम्-वर्णयोजनां च परित्यज्य सुरक्षित-प्रणाल्याम् उद्घाटयतु।</string>
+    <string name="copy_crash_log">दोष-अभिलेखं प्रतिलिखतु</string>
+    <string name="save_crash_log">अवतरणेषु संरक्षतु</string>
+    <string name="safe_mode_start">सुरक्षित-प्रणाली-प्रारम्भः</string>
+    <string name="dismiss_and_continue">निराकृत्य अनुवर्तताम्</string>
+    <string name="crash_log_copied">दोष-अभिलेखः क्लिपबोर्डे प्रतिलिखितः</string>
+    <string name="crash_log_saved">दोष-अभिलेखः संरक्षितः: %1$s</string>
+    <string name="crash_log_save_failed">अभिलेख-संरक्षणं विफलम्: %1$s</string>
+    <string name="safe_mode_banner">सुरक्षित-प्रणाली सक्रिया — विस्ताराः, CDP सेतुः, कस्टम्-वर्णयोजना च स्थगिताः</string>
+    <string name="exit_safe_mode">सामान्यं पुनःप्रारभताम्</string>
+
+    <string name="tab_crashed_title">अयं पटः अनपेक्षिततया स्थगितः</string>
+    <string name="tab_crashed_desc">अन्वेषकः सुरक्षितरूपेण प्रचलति। एतं पटं पुनर्लोड् करोतु अथवा गृहपृष्ठं प्रति प्रत्यागच्छतु।</string>
+    <string name="tracking_shield_short">अनुसरण-कवचम्</string>
+
+    <string name="context_menu_image_title">चित्रम्</string>
+    <string name="context_menu_link_title">संकेतः</string>
+    <string name="context_menu_video_title">चलच्चित्रम्</string>
+    <string name="context_menu_audio_title">ध्वनिः</string>
+    <string name="save_image">चित्रं संरक्षतु</string>
+    <string name="open_image_new_tab">नूतनपटे चित्रम् उद्घाटयतु</string>
+    <string name="copy_image_address">चित्रसंकेतं प्रतिलिखतु</string>
+    <string name="share_image_url">चित्र-URL संविभजताम्</string>
+    <string name="save_media">माध्यमं संरक्षतु</string>
+    <string name="copy_media_address">माध्यमसंकेतं प्रतिलिखतु</string>
+    <string name="open_in_new_tab">नूतनपटे उद्घाटयतु</string>
+    <string name="open_in_background_tab">पृष्ठभूमि-पटे उद्घाटयतु</string>
+    <string name="copy_link">संकेतं प्रतिलिखतु</string>
+    <string name="share_link">संकेतं संविभजताम्</string>
+    <string name="media_saved_toast">संरक्षितम्</string>
+    <string name="media_save_failed_toast">संरक्षणं विफलम्</string>
+
+    <string name="extensions_tab_label">विस्ताराः (.xpi)</string>
+    <string name="themes_tab_label">वर्णयोजनाः</string>
+    <string name="themes_and_tab_bar">वर्णयोजनाः पट-पट्टिका च</string>
+    <string name="browse_firefox_themes">फ़ायरफ़ॉक्स-वर्णयोजनाः अन्विष्यताम्</string>
+    <string name="install_theme_xpi">यन्त्रात् वर्णयोजनां (.xpi) संस्थापयतु</string>
+    <string name="installed_themes">संस्थापिताः वर्णयोजनाः</string>
+    <string name="reset_default_theme">मूल-अग्नि-वर्णयोजनां पुनःस्थापयतु</string>
+    <string name="apply_theme">प्रयोजयतु</string>
+    <string name="theme_active_badge">सक्रियम्</string>
+    <string name="no_themes_installed">अद्यापि कापि फ़ायरफ़ॉक्स-वर्णयोजना न संस्थापिता। AMO तः स्थिरां .xpi वर्णयोजनां अवतारयतु वा यन्त्रात् चिनुत।</string>
+    <string name="tab_bar_overlay_dim">पट-पट्टिका-आवरण-छाया</string>
+    <string name="firefox_themes_compat_note">स्थिराः डेस्कटॉप्-फ़ायरफ़ॉक्स .xpi वर्णयोजनाः (manifest "theme") पट-पट्टिकां, उपकरण-पट्टिकां, URL-पेटिकां, स्थिति-पट्टिकां च रञ्जयन्ति। केवल-JS गतिशीलाः browser.theme.update() वर्णयोजनाः Android मध्ये सीमिताः सन्ति।</string>
+    <string name="theme_applied_toast">वर्णयोजना प्रयुक्ता: %1$s</string>
+    <string name="theme_install_failed">वर्णयोजना-संस्थापनं विफलम्: %1$s</string>
+    <string name="theme_reset_done">मूल-श्री-अग्नि-वर्णयोजना पुनःस्थापिता</string>
 </resources>

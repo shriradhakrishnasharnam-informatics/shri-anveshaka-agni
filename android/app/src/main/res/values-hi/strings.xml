@@ -145,4 +145,53 @@
     <string name="tab_bar_bg_reset_done">टैब बार छवि डिफ़ॉल्ट थीम पर रीसेट हो गई</string>
     <string name="tab_bar_bg_error">चुनी गई छवि लोड नहीं हो सकी</string>
     <string name="action_error_prefix">क्रिया विफल</string>
+
+    <string name="crash_recovery_title">ऐप अप्रत्याशित रूप से बंद हो गया</string>
+    <string name="crash_recovery_desc">पिछले सत्र की क्रैश लॉग ऑफ़लाइन सहेजी गई है। इसे कॉपी या सहेजें, अथवा एक्सटेंशन, डेवटूल्स ब्रिज और कस्टम थीम छोड़कर सुरक्षित मोड में खोलें।</string>
+    <string name="copy_crash_log">क्रैश लॉग कॉपी करें</string>
+    <string name="save_crash_log">डाउनलोड में सहेजें</string>
+    <string name="safe_mode_start">सुरक्षित मोड प्रारंभ</string>
+    <string name="dismiss_and_continue">खारिज करें व जारी रखें</string>
+    <string name="crash_log_copied">क्रैश लॉग क्लिपबोर्ड पर कॉपी हो गया</string>
+    <string name="crash_log_saved">क्रैश लॉग सहेजा गया: %1$s</string>
+    <string name="crash_log_save_failed">लॉग सहेजा नहीं जा सका: %1$s</string>
+    <string name="safe_mode_banner">सुरक्षित मोड सक्रिय — एक्सटेंशन, CDP ब्रिज व कस्टम थीम रोके गए हैं</string>
+    <string name="exit_safe_mode">सामान्य पुनःप्रारंभ</string>
+
+    <string name="tab_crashed_title">यह टैब अप्रत्याशित रूप से रुक गया</string>
+    <string name="tab_crashed_desc">ब्राउज़र सुरक्षित रूप से चल रहा है। इस टैब को पुनः लोड करें या होम पृष्ठ पर लौटें।</string>
+    <string name="tracking_shield_short">ट्रैकिंग सुरक्षा</string>
+
+    <string name="context_menu_image_title">छवि</string>
+    <string name="context_menu_link_title">लिंक</string>
+    <string name="context_menu_video_title">वीडियो</string>
+    <string name="context_menu_audio_title">ऑडियो</string>
+    <string name="save_image">छवि सहेजें</string>
+    <string name="open_image_new_tab">छवि नए टैब में खोलें</string>
+    <string name="copy_image_address">छवि का पता कॉपी करें</string>
+    <string name="share_image_url">छवि URL साझा करें</string>
+    <string name="save_media">मीडिया सहेजें</string>
+    <string name="copy_media_address">मीडिया का पता कॉपी करें</string>
+    <string name="open_in_new_tab">नए टैब में खोलें</string>
+    <string name="open_in_background_tab">पृष्ठभूमि टैब में खोलें</string>
+    <string name="copy_link">लिंक कॉपी करें</string>
+    <string name="share_link">लिंक साझा करें</string>
+    <string name="media_saved_toast">सहेजा गया</string>
+    <string name="media_save_failed_toast">सहेजना विफल</string>
+
+    <string name="extensions_tab_label">एक्सटेंशन (.xpi)</string>
+    <string name="themes_tab_label">थीम्स</string>
+    <string name="themes_and_tab_bar">थीम्स एवं टैब बार</string>
+    <string name="browse_firefox_themes">फ़ायरफ़ॉक्स थीम्स ब्राउज़ करें</string>
+    <string name="install_theme_xpi">डिवाइस से थीम (.xpi) इंस्टॉल करें</string>
+    <string name="installed_themes">इंस्टॉल की गई थीम्स</string>
+    <string name="reset_default_theme">डिफ़ॉल्ट अग्नि थीम पर रीसेट करें</string>
+    <string name="apply_theme">लागू करें</string>
+    <string name="theme_active_badge">सक्रिय</string>
+    <string name="no_themes_installed">अभी कोई फ़ायरफ़ॉक्स थीम इंस्टॉल नहीं है। AMO से स्टैटिक .xpi थीम डाउनलोड करें या अपने डिवाइस से चुनें।</string>
+    <string name="tab_bar_overlay_dim">टैब बार ओवरले छाया</string>
+    <string name="firefox_themes_compat_note">स्टैटिक डेस्कटॉप फ़ायरफ़ॉक्स .xpi थीम्स (manifest "theme") सीधे मूल टैब बार, टूलबार, URL पिल और स्टेटस बार पर लागू होती हैं। केवल JS-आधारित dynamic browser.theme.update() थीम्स का समर्थन Android पर सीमित है।</string>
+    <string name="theme_applied_toast">थीम लागू हुई: %1$s</string>
+    <string name="theme_install_failed">थीम इंस्टॉल विफल: %1$s</string>
+    <string name="theme_reset_done">डिफ़ॉल्ट श्री अग्नि थीम पुनः लागू हो गई</string>
 </resources>

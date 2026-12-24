@@ -51,27 +51,40 @@ class DevToolsBridgeServer(
     var port: Int = 0
         private set
 
+    fun startAsync() {
+        if (running.get()) return
+        val pool = executor ?: Executors.newCachedThreadPool().also { executor = it }
+        pool.execute { start() }
+    }
+
+    @Synchronized
     fun start(): Int {
         if (running.get()) return port
-        val socket = ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"))
-        serverSocket = socket
-        port = socket.localPort
-        running.set(true)
-        val pool = Executors.newCachedThreadPool()
-        executor = pool
-        pool.execute { acceptLoop(socket, pool) }
-        Log.i(TAG, "DevTools CDP bridge listening on 127.0.0.1:$port")
-        return port
+        return runCatching {
+            val socket = ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"))
+            serverSocket = socket
+            port = socket.localPort
+            running.set(true)
+            val pool = executor ?: Executors.newCachedThreadPool().also { executor = it }
+            pool.execute { acceptLoop(socket, pool) }
+            Log.i(TAG, "DevTools CDP bridge listening on 127.0.0.1:$port")
+            port
+        }.getOrElse { err ->
+            Log.w(TAG, "DevTools bridge failed to bind loopback port: ${err.message}", err)
+            running.set(false)
+            port = 0
+            0
+        }
     }
 
     fun stop() {
         running.set(false)
-        channels.values.forEach { it.close() }
+        channels.values.forEach { runCatching { it.close() } }
         channels.clear()
         tabChannels.clear()
         runCatching { serverSocket?.close() }
         serverSocket = null
-        executor?.shutdownNow()
+        runCatching { executor?.shutdownNow() }
         executor = null
         port = 0
     }
@@ -84,6 +97,7 @@ class DevToolsBridgeServer(
 
     fun buildDevToolsUrl(tabId: String): String {
         val activePort = if (port > 0) port else start()
+        if (activePort <= 0) return "about:blank"
         return if (hasBundledFrontend()) {
             "http://127.0.0.1:$activePort/front_end/devtools_app.html?ws=127.0.0.1:$activePort/cdp/$tabId"
         } else {
@@ -300,7 +314,6 @@ class DevToolsBridgeServer(
     private fun readHttpHeaders(input: InputStream): List<String>? {
         val lines = mutableListOf<String>()
         val buf = ByteArrayOutputStream()
-        var prev = -1
         while (true) {
             val b = input.read()
             if (b == -1) return if (lines.isEmpty()) null else lines
@@ -313,7 +326,6 @@ class DevToolsBridgeServer(
                 buf.write(b)
                 if (buf.size() > 16_384) return null
             }
-            prev = b
         }
         return lines
     }

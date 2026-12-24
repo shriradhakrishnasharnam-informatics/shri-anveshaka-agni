@@ -26,23 +26,27 @@ fun GeckoViewContainer(
                 isFocusable = true
                 isFocusableInTouchMode = true
                 if (session != null) {
-                    setSession(session)
+                    runCatching { setSession(session) }
                 }
             }
         },
         update = { view ->
-            if (view.session !== session) {
-                if (view.session != null) {
-                    view.releaseSession()
-                }
-                if (session != null) {
-                    view.setSession(session)
+            runCatching {
+                if (view.session !== session) {
+                    if (view.session != null) {
+                        view.releaseSession()
+                    }
+                    if (session != null) {
+                        view.setSession(session)
+                    }
                 }
             }
         },
         onRelease = { view ->
-            if (view.session != null) {
-                view.releaseSession()
+            runCatching {
+                if (view.session != null) {
+                    view.releaseSession()
+                }
             }
         }
     )

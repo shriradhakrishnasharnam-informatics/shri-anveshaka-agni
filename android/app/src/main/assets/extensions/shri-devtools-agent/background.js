@@ -343,6 +343,34 @@
       } catch (err) {
         emitCdpResponse(channelId, id, {}, null);
       }
+    } else if (message.type === "extract_blob") {
+      const targetTab = await resolveTargetTab(message.tabUrl || activeTabUrl);
+      if (!targetTab || targetTab.id == null) {
+        sendToNative({ type: "blob_data", requestId: message.requestId, ok: false, error: "No active tab" });
+        return;
+      }
+      try {
+        const res = await browser.tabs.sendMessage(targetTab.id, {
+          type: "shri_browser_action",
+          action: "extract_blob",
+          value: message.blobUrl
+        });
+        sendToNative({
+          type: "blob_data",
+          requestId: message.requestId,
+          ok: Boolean(res && res.ok),
+          dataUrl: res ? res.dataUrl : "",
+          mimeType: res ? res.mimeType : "",
+          error: res ? res.error : "Extraction unavailable"
+        });
+      } catch (err) {
+        sendToNative({
+          type: "blob_data",
+          requestId: message.requestId,
+          ok: false,
+          error: err && err.message ? err.message : "Cross-origin restricted"
+        });
+      }
     } else if (message.type === "browser_action") {
       const targetTab = await resolveTargetTab(message.tabUrl || activeTabUrl);
       if (targetTab && targetTab.id != null) {

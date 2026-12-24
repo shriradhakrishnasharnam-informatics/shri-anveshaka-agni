@@ -145,4 +145,53 @@
     <string name="tab_bar_bg_reset_done">Tab bar image reset to default theme</string>
     <string name="tab_bar_bg_error">Unable to load selected image</string>
     <string name="action_error_prefix">Action failed</string>
+
+    <string name="crash_recovery_title">Unexpected Close Detected</string>
+    <string name="crash_recovery_desc">A crash log was saved offline during the previous session. Copy or save it, or launch in Safe Mode to skip extensions, DevTools bridge, and custom themes.</string>
+    <string name="copy_crash_log">Copy Crash Log</string>
+    <string name="save_crash_log">Save to Downloads</string>
+    <string name="safe_mode_start">Safe Mode Start</string>
+    <string name="dismiss_and_continue">Dismiss &amp; Continue</string>
+    <string name="crash_log_copied">Crash log copied to clipboard</string>
+    <string name="crash_log_saved">Crash log saved: %1$s</string>
+    <string name="crash_log_save_failed">Could not save log: %1$s</string>
+    <string name="safe_mode_banner">Safe Mode active — extensions, CDP bridge &amp; custom themes paused</string>
+    <string name="exit_safe_mode">Restart Normal</string>
+
+    <string name="tab_crashed_title">This tab stopped unexpectedly</string>
+    <string name="tab_crashed_desc">The browser kept running safely. Reload this tab or return to the start page.</string>
+    <string name="tracking_shield_short">Tracking Shield</string>
+
+    <string name="context_menu_image_title">Image</string>
+    <string name="context_menu_link_title">Link</string>
+    <string name="context_menu_video_title">Video</string>
+    <string name="context_menu_audio_title">Audio</string>
+    <string name="save_image">Save Image</string>
+    <string name="open_image_new_tab">Open Image in New Tab</string>
+    <string name="copy_image_address">Copy Image Address</string>
+    <string name="share_image_url">Share Image URL</string>
+    <string name="save_media">Save Media</string>
+    <string name="copy_media_address">Copy Media Address</string>
+    <string name="open_in_new_tab">Open in New Tab</string>
+    <string name="open_in_background_tab">Open in Background Tab</string>
+    <string name="copy_link">Copy Link</string>
+    <string name="share_link">Share Link</string>
+    <string name="media_saved_toast">Saved</string>
+    <string name="media_save_failed_toast">Save failed</string>
+
+    <string name="extensions_tab_label">Extensions (.xpi)</string>
+    <string name="themes_tab_label">Themes</string>
+    <string name="themes_and_tab_bar">Themes &amp; Tab Bar</string>
+    <string name="browse_firefox_themes">Browse Firefox Themes</string>
+    <string name="install_theme_xpi">Install Theme (.xpi) from Device</string>
+    <string name="installed_themes">Installed Themes</string>
+    <string name="reset_default_theme">Reset to Default Agni Theme</string>
+    <string name="apply_theme">Apply</string>
+    <string name="theme_active_badge">Active</string>
+    <string name="no_themes_installed">No Firefox themes installed yet. Download a static .xpi theme from AMO or pick one from your device.</string>
+    <string name="tab_bar_overlay_dim">Tab Bar Overlay Dim</string>
+    <string name="firefox_themes_compat_note">Static desktop Firefox .xpi themes (manifest "theme") paint the native tab bar, toolbar, URL pill, and status bar. Dynamic JS-only browser.theme.update() themes have limited support on Android.</string>
+    <string name="theme_applied_toast">Theme applied: %1$s</string>
+    <string name="theme_install_failed">Theme install failed: %1$s</string>
+    <string name="theme_reset_done">Reset to default Shri Agni theme</string>
 </resources>

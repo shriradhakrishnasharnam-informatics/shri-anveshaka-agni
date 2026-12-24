@@ -38,11 +38,15 @@ object UpdateChecker {
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "ShriAnveshakaAgni/${BuildConfig.VERSION_NAME}")
             }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                error("GitHub Releases API returned HTTP $code")
+            val body = try {
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    error("GitHub Releases API returned HTTP $code")
+                }
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                runCatching { conn.disconnect() }
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
             val json = JSONObject(body)
             val tag = json.optString("tag_name")
             val version = tag.removePrefix("v")
@@ -107,14 +111,29 @@ object UpdateChecker {
                 readTimeout = 60_000
                 instanceFollowRedirects = true
             }
-            conn.inputStream.use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
+            try {
+                val code = conn.responseCode
+                if (code !in 200..299) error("APK download returned HTTP $code")
+                conn.inputStream.use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            } finally {
+                runCatching { conn.disconnect() }
             }
 
             // Verify SHA-256 checksum when SHA256SUMS.txt is published
             val sumsUrl = release.checksumsUrl
             if (!sumsUrl.isNullOrBlank()) {
-                val sumsText = URL(sumsUrl).readText()
+                val sumsConn = (URL(sumsUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10_000
+                    readTimeout = 12_000
+                    instanceFollowRedirects = true
+                }
+                val sumsText = try {
+                    sumsConn.inputStream.bufferedReader().use { it.readText() }
+                } finally {
+                    runCatching { sumsConn.disconnect() }
+                }
                 val expectedHash = sumsText.lineSequence()
                     .map { it.trim() }
                     .firstOrNull { it.endsWith(fileName) }

@@ -9,10 +9,10 @@
 package `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components
 
 import android.app.DownloadManager
-import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,21 +36,29 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -65,24 +74,31 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import `in`.shriradhakrishnasharnam.anveshaka.agni.BuildConfig
@@ -90,6 +106,8 @@ import `in`.shriradhakrishnasharnam.anveshaka.agni.R
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.Bookmark
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.BrowserSettings
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.BrowserTabState
+import `in`.shriradhakrishnasharnam.anveshaka.agni.data.ContextMenuKind
+import `in`.shriradhakrishnasharnam.anveshaka.agni.data.ContextMenuTarget
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.DoHMode
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.DownloadItem
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.InstalledExtensionInfo
@@ -99,6 +117,7 @@ import `in`.shriradhakrishnasharnam.anveshaka.agni.data.SitePermissionPrompt
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.ThemeMode
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.TrackingProtectionLevel
 import `in`.shriradhakrishnasharnam.anveshaka.agni.data.UpdateReleaseInfo
+import `in`.shriradhakrishnasharnam.anveshaka.agni.themes.AgniFirefoxTheme
 import `in`.shriradhakrishnasharnam.anveshaka.agni.updater.UpdateChecker
 import kotlinx.coroutines.launch
 
@@ -108,7 +127,7 @@ import kotlinx.coroutines.launch
  * AppCompat theme / EdgeToEdge crashes).
  */
 @Composable
-private fun SafeModalSheet(
+fun SafeModalSheet(
     onDismissRequest: () -> Unit,
     content: @Composable () -> Unit
 ) {
@@ -134,7 +153,7 @@ private fun SafeModalSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 640.dp)
-                    .heightIn(max = 660.dp)
+                    .heightIn(max = 680.dp)
                     .clickable(enabled = false) {}
             ) {
                 Box(modifier = Modifier.padding(vertical = 8.dp)) {
@@ -145,27 +164,251 @@ private fun SafeModalSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ExtensionsSheet(
-    extensions: List<InstalledExtensionInfo>,
-    statusMessage: String?,
-    onInstallFromUrl: (String) -> Unit,
-    onPickLocalXpi: () -> Unit,
-    onToggleEnabled: (String, Boolean) -> Unit,
-    onOpenPopup: (String) -> Unit,
-    onOpenOptions: (String) -> Unit,
-    onUninstall: (String) -> Unit,
+fun CrashRecoveryDialog(
+    crashLog: String,
+    onCopyLog: () -> Unit,
+    onSaveLog: () -> Unit,
+    onSafeModeStart: () -> Unit,
+    onDismissAndContinue: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { /* Keep visible until user picks recovery action */ },
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+        icon = { Icon(Icons.Outlined.BugReport, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text(stringResource(R.string.crash_recovery_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.crash_recovery_desc),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 120.dp, max = 220.dp)
+                ) {
+                    Text(
+                        text = crashLog.take(4000),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp)
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedButton(onClick = onCopyLog) {
+                        Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.copy_crash_log))
+                    }
+                    OutlinedButton(onClick = onSaveLog) {
+                        Icon(Icons.Outlined.Download, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.save_crash_log))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onSafeModeStart) {
+                Text(stringResource(R.string.safe_mode_start))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissAndContinue) {
+                Text(stringResource(R.string.dismiss_and_continue))
+            }
+        }
+    )
+}
+
+@Composable
+fun ContextMenuSheet(
+    target: ContextMenuTarget,
+    onSaveImage: (String) -> Unit,
+    onSaveMedia: (String) -> Unit,
+    onOpenInNewTab: (String) -> Unit,
+    onOpenInBackgroundTab: (String) -> Unit,
+    onCopyUrl: (String) -> Unit,
+    onShareUrl: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var urlInput by remember { mutableStateOf("") }
+    val hasImage = target.kind == ContextMenuKind.IMAGE || target.kind == ContextMenuKind.IMAGE_AND_LINK
+    val hasLink = target.kind == ContextMenuKind.LINK || target.kind == ContextMenuKind.IMAGE_AND_LINK
+    val hasVideo = target.kind == ContextMenuKind.VIDEO
+    val hasAudio = target.kind == ContextMenuKind.AUDIO
+    val headerIcon = when {
+        hasImage -> Icons.Outlined.Image
+        hasVideo || hasAudio -> Icons.Outlined.VideoLibrary
+        else -> Icons.Outlined.Link
+    }
+    val previewUrl = target.srcUrl ?: target.linkUrl.orEmpty()
+    val headerTitle = target.title?.takeIf { it.isNotBlank() }
+        ?: target.altText?.takeIf { it.isNotBlank() }
+        ?: when {
+            hasImage -> stringResource(R.string.context_menu_image_title)
+            hasVideo -> stringResource(R.string.context_menu_video_title)
+            hasAudio -> stringResource(R.string.context_menu_audio_title)
+            else -> stringResource(R.string.context_menu_link_title)
+        }
 
     SafeModalSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                .heightIn(max = 580.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(headerIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(headerTitle, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (previewUrl.isNotBlank()) {
+                        Text(
+                            previewUrl.take(140),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
+                }
+            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+            if (hasImage && !target.srcUrl.isNullOrBlank()) {
+                val imgUrl = target.srcUrl
+                ContextActionRow(Icons.Outlined.Download, stringResource(R.string.save_image)) {
+                    onDismiss()
+                    onSaveImage(imgUrl)
+                }
+                ContextActionRow(Icons.Outlined.OpenInNew, stringResource(R.string.open_image_new_tab)) {
+                    onDismiss()
+                    onOpenInNewTab(imgUrl)
+                }
+                ContextActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.copy_image_address)) {
+                    onDismiss()
+                    onCopyUrl(imgUrl)
+                }
+                ContextActionRow(Icons.Outlined.Share, stringResource(R.string.share_image_url)) {
+                    onDismiss()
+                    onShareUrl(imgUrl)
+                }
+            }
+
+            if ((hasVideo || hasAudio) && !target.srcUrl.isNullOrBlank()) {
+                val mediaUrl = target.srcUrl
+                ContextActionRow(Icons.Outlined.Download, stringResource(R.string.save_media)) {
+                    onDismiss()
+                    onSaveMedia(mediaUrl)
+                }
+                ContextActionRow(Icons.Outlined.OpenInNew, stringResource(R.string.open_in_new_tab)) {
+                    onDismiss()
+                    onOpenInNewTab(mediaUrl)
+                }
+                ContextActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.copy_media_address)) {
+                    onDismiss()
+                    onCopyUrl(mediaUrl)
+                }
+            }
+
+            if (hasLink && !target.linkUrl.isNullOrBlank()) {
+                if (hasImage) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                val linkUrl = target.linkUrl
+                ContextActionRow(Icons.Outlined.OpenInNew, stringResource(R.string.open_in_new_tab)) {
+                    onDismiss()
+                    onOpenInNewTab(linkUrl)
+                }
+                ContextActionRow(Icons.Outlined.Add, stringResource(R.string.open_in_background_tab)) {
+                    onDismiss()
+                    onOpenInBackgroundTab(linkUrl)
+                }
+                ContextActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.copy_link)) {
+                    onDismiss()
+                    onCopyUrl(linkUrl)
+                }
+                ContextActionRow(Icons.Outlined.Share, stringResource(R.string.share_link)) {
+                    onDismiss()
+                    onShareUrl(linkUrl)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+}
+
+@Composable
+private fun ContextActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun ExtensionsSheet(
+    initialTab: Int = 0,
+    extensions: List<InstalledExtensionInfo>,
+    installedThemes: List<AgniFirefoxTheme>,
+    activeTheme: AgniFirefoxTheme,
+    settings: BrowserSettings,
+    statusMessage: String?,
+    onInstallFromUrl: (String) -> Unit,
+    onPickLocalXpi: () -> Unit,
+    onPickLocalThemeXpi: () -> Unit,
+    onBrowseFirefoxThemes: () -> Unit,
+    onApplyTheme: (String) -> Unit,
+    onDeleteTheme: (String) -> Unit,
+    onResetTheme: () -> Unit,
+    onPickTabBarImage: () -> Unit,
+    onResetTabBarImage: () -> Unit,
+    onDimAlphaChange: (Float) -> Unit,
+    onToggleEnabled: (String, Boolean) -> Unit,
+    onOpenPopup: (String) -> Unit,
+    onOpenOptions: (String) -> Unit,
+    onUninstall: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
+    var urlInput by remember { mutableStateOf("") }
+
+    SafeModalSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .heightIn(max = 620.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -173,132 +416,155 @@ fun ExtensionsSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Extension, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(
+                        if (selectedTab == 0) Icons.Outlined.Extension else Icons.Outlined.Palette,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.extensions), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(if (selectedTab == 0) R.string.extensions else R.string.themes_and_tab_bar),
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
                 }
             }
 
-            OutlinedTextField(
-                value = urlInput,
-                onValueChange = { urlInput = it },
-                label = { Text(stringResource(R.string.install_from_amo)) },
-                placeholder = { Text(stringResource(R.string.extension_url_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Button(
-                    onClick = {
-                        if (urlInput.isNotBlank()) {
-                            onInstallFromUrl(urlInput.trim())
-                            urlInput = ""
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(stringResource(R.string.install))
-                }
-                OutlinedButton(
-                    onClick = onPickLocalXpi,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Outlined.FileOpen, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.install_local_xpi), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-
-            if (!statusMessage.isNullOrBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    statusMessage,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+            TabRow(selectedTabIndex = selectedTab) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text(stringResource(R.string.extensions_tab_label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text(stringResource(R.string.themes_tab_label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
             }
-
             Spacer(Modifier.height(10.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(8.dp))
 
-            if (extensions.isEmpty()) {
-                Text(
-                    stringResource(R.string.no_extensions_installed),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 16.dp)
+            if (selectedTab == 0) {
+                OutlinedTextField(
+                    value = urlInput,
+                    onValueChange = { urlInput = it },
+                    label = { Text(stringResource(R.string.install_from_amo)) },
+                    placeholder = { Text(stringResource(R.string.extension_url_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(extensions, key = { it.id }) { ext ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            if (ext.isBuiltIn) stringResource(R.string.built_in_agent) else ext.name,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            "${ext.id} • v${ext.version}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (!ext.isBuiltIn) {
-                                        Switch(
-                                            checked = ext.enabled,
-                                            onCheckedChange = { onToggleEnabled(ext.id, it) }
-                                        )
-                                    }
-                                }
-                                if (ext.description.isNotBlank()) {
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(ext.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                }
-                                if (ext.permissions.isNotEmpty()) {
-                                    Spacer(Modifier.height(6.dp))
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        ext.permissions.take(6).forEach { perm ->
-                                            AssistChip(onClick = {}, label = { Text(perm, style = MaterialTheme.typography.labelMedium) })
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Button(
+                        onClick = {
+                            if (urlInput.isNotBlank()) {
+                                onInstallFromUrl(urlInput.trim())
+                                urlInput = ""
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.install))
+                    }
+                    OutlinedButton(
+                        onClick = onPickLocalXpi,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Outlined.FileOpen, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.install_local_xpi), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+
+                if (!statusMessage.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        statusMessage,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(8.dp))
+
+                if (extensions.isEmpty()) {
+                    Text(
+                        stringResource(R.string.no_extensions_installed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 16.dp)
+                    )
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(extensions, key = { it.id }) { ext ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                if (ext.isBuiltIn) stringResource(R.string.built_in_agent) else ext.name,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                "${ext.id} • v${ext.version}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (!ext.isBuiltIn) {
+                                            Switch(
+                                                checked = ext.enabled,
+                                                onCheckedChange = { onToggleEnabled(ext.id, it) }
+                                            )
                                         }
                                     }
-                                }
-                                if (!ext.isBuiltIn) {
-                                    Spacer(Modifier.height(4.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TextButton(onClick = { onOpenPopup(ext.id) }) {
-                                            Text(stringResource(R.string.open_popup))
-                                        }
-                                        if (!ext.optionsPageUrl.isNullOrBlank()) {
-                                            TextButton(onClick = { onOpenOptions(ext.id) }) {
-                                                Text(stringResource(R.string.open_options))
+                                    if (ext.description.isNotBlank()) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(ext.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    if (ext.permissions.isNotEmpty()) {
+                                        Spacer(Modifier.height(6.dp))
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            ext.permissions.take(6).forEach { perm ->
+                                                AssistChip(onClick = {}, label = { Text(perm, style = MaterialTheme.typography.labelMedium) })
                                             }
                                         }
-                                        TextButton(
-                                            onClick = { onUninstall(ext.id) },
-                                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                                        ) {
-                                            Text(stringResource(R.string.remove))
+                                    }
+                                    if (!ext.isBuiltIn) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            TextButton(onClick = { onOpenPopup(ext.id) }) {
+                                                Text(stringResource(R.string.open_popup))
+                                            }
+                                            if (!ext.optionsPageUrl.isNullOrBlank()) {
+                                                TextButton(onClick = { onOpenOptions(ext.id) }) {
+                                                    Text(stringResource(R.string.open_options))
+                                                }
+                                            }
+                                            TextButton(
+                                                onClick = { onUninstall(ext.id) },
+                                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                            ) {
+                                                Text(stringResource(R.string.remove))
+                                            }
                                         }
                                     }
                                 }
@@ -306,8 +572,147 @@ fun ExtensionsSheet(
                         }
                     }
                 }
+            } else {
+                // Themes & Tab Bar Tab
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        stringResource(R.string.firefox_themes_compat_note),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(onClick = {
+                            onDismiss()
+                            onBrowseFirefoxThemes()
+                        }) {
+                            Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.browse_firefox_themes))
+                        }
+                        OutlinedButton(onClick = onPickLocalThemeXpi) {
+                            Icon(Icons.Outlined.FileOpen, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.install_theme_xpi))
+                        }
+                    }
+
+                    HorizontalDivider()
+                    Text(stringResource(R.string.tab_bar_bg_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.tab_bar_bg_hint),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(onClick = onPickTabBarImage) {
+                            Icon(Icons.Outlined.Image, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.tab_bar_bg_choose))
+                        }
+                        TextButton(
+                            enabled = !settings.tabBarBgImagePath.isNullOrBlank(),
+                            onClick = onResetTabBarImage
+                        ) {
+                            Icon(Icons.Outlined.Restore, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.tab_bar_bg_reset))
+                        }
+                    }
+
+                    if (!settings.tabBarBgImagePath.isNullOrBlank() || activeTheme.themeFrameImagePath != null) {
+                        Column {
+                            Text(
+                                "${stringResource(R.string.tab_bar_overlay_dim)}: ${(settings.tabBarBgDimAlpha * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Slider(
+                                value = settings.tabBarBgDimAlpha,
+                                onValueChange = onDimAlphaChange,
+                                valueRange = 0f..0.85f
+                            )
+                        }
+                    }
+
+                    HorizontalDivider()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.installed_themes), style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = onResetTheme) {
+                            Icon(Icons.Outlined.Restore, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.reset_default_theme))
+                        }
+                    }
+
+                    if (installedThemes.isEmpty()) {
+                        Text(
+                            stringResource(R.string.no_themes_installed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        installedThemes.forEach { theme ->
+                            val isActive = activeTheme.id == theme.id
+                            Card(
+                                border = if (isActive) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(12.dp)
+                                ) {
+                                    // Swatch preview
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        listOfNotNull(
+                                            theme.effectiveFrameColor,
+                                            theme.toolbar,
+                                            theme.tabSelected ?: theme.tabLine
+                                        ).take(3).forEach { c ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(c))
+                                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(theme.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        if (theme.version.isNotBlank()) {
+                                            Text("v${theme.version}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    TextButton(onClick = { onApplyTheme(theme.id) }) {
+                                        Text(stringResource(if (isActive) R.string.theme_active_badge else R.string.apply_theme))
+                                    }
+                                    IconButton(onClick = { onDeleteTheme(theme.id) }) {
+                                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.delete))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
         }
     }
 }
@@ -344,7 +749,6 @@ fun ExtensionPermissionAuditDialog(request: PermissionAuditRequest) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookmarksSheet(
     bookmarks: List<Bookmark>,
@@ -439,7 +843,6 @@ fun BookmarksSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsSheet(
     downloads: List<DownloadItem>,
@@ -484,7 +887,7 @@ fun DownloadsSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(item.fileName, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(item.mimeType, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${item.mimeType} • ${item.status}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 TextButton(onClick = {
                                     runCatching {
@@ -507,7 +910,6 @@ fun DownloadsSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabGridSheet(
     tabs: List<BrowserTabState>,
@@ -607,13 +1009,14 @@ fun TabGridSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsSheet(
     settings: BrowserSettings,
     bridgePort: Int,
     onUpdateSettings: ((BrowserSettings) -> BrowserSettings) -> Unit,
     onLanguageChange: (String) -> Unit,
+    onOpenThemesSheet: () -> Unit,
     onPickTabBarImage: () -> Unit,
     onResetTabBarImage: () -> Unit,
     onOpenUrl: (String) -> Unit,
@@ -653,7 +1056,6 @@ fun SettingsSheet(
                 }
             }
 
-            // Appearance & Language
             SectionTitle(stringResource(R.string.appearance_section))
             Text(stringResource(R.string.language), style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -686,7 +1088,18 @@ fun SettingsSheet(
                 onCheckedChange = { v -> onUpdateSettings { it.copy(grayscaleMode = v) } }
             )
 
-            Spacer(Modifier.height(4.dp))
+            OutlinedButton(
+                onClick = {
+                    onDismiss()
+                    onOpenThemesSheet()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Outlined.Palette, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.themes_and_tab_bar))
+            }
+
             Text(stringResource(R.string.tab_bar_bg_title), style = MaterialTheme.typography.labelMedium)
             Text(
                 stringResource(R.string.tab_bar_bg_hint),
@@ -839,8 +1252,9 @@ fun SettingsSheet(
                 }
                 Text(stringResource(R.string.check_updates))
             }
-            if (!updateStatus.isNullOrBlank()) {
-                Text(updateStatus!!, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            val currentUpdateMsg = updateStatus
+            if (!currentUpdateMsg.isNullOrBlank()) {
+                Text(currentUpdateMsg, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             val rel = latestRelease
             if (rel != null && rel.apkDownloadUrl != null && UpdateChecker.isNewerVersion(rel.version)) {

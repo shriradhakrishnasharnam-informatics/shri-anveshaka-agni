@@ -72,7 +72,8 @@ data class BrowserSettings(
     val remoteDebuggingEnabled: Boolean = false,
     val languageTag: String = "en",
     val tabBarBgImagePath: String? = null,
-    val tabBarBgVersion: Long = 0L
+    val tabBarBgVersion: Long = 0L,
+    val tabBarBgDimAlpha: Float = 0.45f
 )
 
 data class Bookmark(
@@ -110,12 +111,30 @@ data class BrowserTabState(
     val isGrayscale: Boolean = false,
     val zoomPercent: Int = 100,
     val isSecure: Boolean = false,
-    val isDevToolsTab: Boolean = false
+    val isDevToolsTab: Boolean = false,
+    val crashed: Boolean = false
 ) {
     companion object {
         const val ABOUT_HOME = "about:shri-home"
     }
 }
+
+enum class ContextMenuKind {
+    IMAGE,
+    LINK,
+    IMAGE_AND_LINK,
+    VIDEO,
+    AUDIO
+}
+
+data class ContextMenuTarget(
+    val kind: ContextMenuKind,
+    val srcUrl: String? = null,
+    val linkUrl: String? = null,
+    val title: String? = null,
+    val altText: String? = null,
+    val pageUrl: String? = null
+)
 
 data class InstalledExtensionInfo(
     val id: String,

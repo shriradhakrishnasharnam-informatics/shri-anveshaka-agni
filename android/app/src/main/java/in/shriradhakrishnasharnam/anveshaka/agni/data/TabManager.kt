@@ -11,14 +11,24 @@ package `in`.shriradhakrishnasharnam.anveshaka.agni.data
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.util.Patterns
 import android.webkit.URLUtil
+import `in`.shriradhakrishnasharnam.anveshaka.agni.crash.CrashLogger
 import `in`.shriradhakrishnasharnam.anveshaka.agni.devtools.DevToolsBridgeServer
 import `in`.shriradhakrishnasharnam.anveshaka.agni.extensions.ExtensionManager
+import `in`.shriradhakrishnasharnam.anveshaka.agni.media.MediaSaver
+import `in`.shriradhakrishnasharnam.anveshaka.agni.themes.AgniFirefoxTheme
+import `in`.shriradhakrishnasharnam.anveshaka.agni.themes.FirefoxThemeManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
@@ -34,9 +44,14 @@ class TabManager(
     private val context: Context,
     private val runtime: GeckoRuntime,
     private val store: BrowserStore,
+    private val themeManager: FirefoxThemeManager,
     private val onSitePermissionPrompt: (SitePermissionPrompt) -> Unit,
+    private val onAndroidPermissionsRequest: (Array<String>, GeckoSession.PermissionDelegate.Callback) -> Unit,
+    private val onContextMenu: (ContextMenuTarget) -> Unit,
+    private val onThemeApplied: (AgniFirefoxTheme) -> Unit,
     private val onToast: (String) -> Unit
 ) {
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sessions = mutableMapOf<String, GeckoSession>()
     private val _tabs = MutableStateFlow<List<BrowserTabState>>(emptyList())
     val tabs: StateFlow<List<BrowserTabState>> = _tabs.asStateFlow()
@@ -53,12 +68,25 @@ class TabManager(
     private var devToolsSession: GeckoSession? = null
     private var devToolsTargetTabId: String? = null
 
+    @Volatile
+    private var initialized = false
+
+    @Volatile
+    var safeModeEnabled: Boolean = false
+        private set
+
     lateinit var extensionManager: ExtensionManager
         private set
     lateinit var bridgeServer: DevToolsBridgeServer
         private set
 
-    fun initializeBridges() {
+    fun initializeBridges(safeMode: Boolean = false) {
+        if (initialized) return
+        initialized = true
+        safeModeEnabled = safeMode
+        CrashLogger.isSafeModeActive = safeMode
+        CrashLogger.lastAction = "initializeBridges(safeMode=$safeMode)"
+
         bridgeServer = DevToolsBridgeServer(
             context = context,
             tabListProvider = {
@@ -67,6 +95,7 @@ class TabManager(
                 }
             },
             onCdpCommand = { channelId, tabId, msg ->
+                if (!::extensionManager.isInitialized) return@DevToolsBridgeServer
                 val targetUrl = _tabs.value.firstOrNull { it.id == tabId }?.url.orEmpty()
                 val outgoing = JSONObject()
                     .put("type", "cdp_command")
@@ -78,15 +107,22 @@ class TabManager(
                 extensionManager.sendToDevToolsAgent(outgoing)
             }
         )
-        bridgeServer.start()
 
         extensionManager = ExtensionManager(
             context = context,
             runtime = runtime,
+            themeManager = themeManager,
             onAgentMessage = { json -> handleAgentMessage(json) },
-            onOpenUrlInTab = { url -> createTab(url, switchTo = true) }
+            onOpenUrlInTab = { url -> createTab(url, switchTo = true) },
+            onThemeApplied = { theme -> onThemeApplied(theme) },
+            onToast = { msg -> onToast(msg) }
         )
-        extensionManager.installBuiltInDevToolsAgent()
+
+        if (!safeMode) {
+            bridgeServer.startAsync()
+            runCatching { extensionManager.installBuiltInDevToolsAgent() }
+                .onFailure { CrashLogger.recordNonFatal(context, "TabManager.initAgent", it) }
+        }
 
         // Create initial home tab
         if (_tabs.value.isEmpty()) {
@@ -95,6 +131,7 @@ class TabManager(
     }
 
     private fun handleAgentMessage(msg: JSONObject) {
+        if (!::bridgeServer.isInitialized) return
         when (msg.optString("type")) {
             "cdp_response" -> {
                 val channelId = msg.optString("channelId")
@@ -124,7 +161,8 @@ class TabManager(
         return devToolsSession ?: GeckoSession(
             GeckoSessionSettings.Builder().usePrivateMode(false).build()
         ).also { session ->
-            session.open(runtime)
+            runCatching { session.open(runtime) }
+                .onFailure { CrashLogger.recordNonFatal(context, "TabManager.devToolsOpen", it) }
             devToolsSession = session
         }
     }
@@ -157,30 +195,41 @@ class TabManager(
             .build()
         val session = GeckoSession(sessionSettings)
         attachDelegates(id, session)
-        session.open(runtime)
+        runCatching { session.open(runtime) }
+            .onFailure { err ->
+                CrashLogger.recordNonFatal(context, "TabManager.sessionOpen", err)
+                onToast("Could not open browser tab: ${err.message}")
+            }
         sessions[id] = session
 
         _tabs.value = _tabs.value + tabState
         if (switchTo) {
             _activeTabId.value = id
+            CrashLogger.lastUrl = initialUrl
         }
         if (initialUrl != BrowserTabState.ABOUT_HOME) {
-            session.loadUri(initialUrl)
+            runCatching { session.loadUri(initialUrl) }
+                .onFailure { err -> CrashLogger.recordNonFatal(context, "TabManager.loadUri", err) }
         }
         return id
     }
 
+    fun openInBackgroundTab(url: String) {
+        if (url.isBlank()) return
+        createTab(url, switchTo = false)
+    }
+
     fun switchToTab(tabId: String) {
-        if (_tabs.value.any { it.id == tabId }) {
-            _activeTabId.value = tabId
-        }
+        val target = _tabs.value.firstOrNull { it.id == tabId } ?: return
+        _activeTabId.value = tabId
+        CrashLogger.lastUrl = target.url
     }
 
     fun closeTab(tabId: String) {
         val list = _tabs.value
         val index = list.indexOfFirst { it.id == tabId }
         if (index == -1) return
-        sessions.remove(tabId)?.close()
+        runCatching { sessions.remove(tabId)?.close() }
         val remaining = list.filterNot { it.id == tabId }
         _tabs.value = remaining
         if (remaining.isEmpty()) {
@@ -195,18 +244,51 @@ class TabManager(
         }
     }
 
+    fun recoverCrashedTab(tabId: String) {
+        val tab = _tabs.value.firstOrNull { it.id == tabId } ?: return
+        runCatching { sessions.remove(tabId)?.close() }
+        val sessionSettings = GeckoSessionSettings.Builder()
+            .userAgentMode(
+                if (tab.isDesktopMode) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP
+                else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+            )
+            .build()
+        val fresh = GeckoSession(sessionSettings)
+        attachDelegates(tabId, fresh)
+        runCatching { fresh.open(runtime) }
+        sessions[tabId] = fresh
+        updateTab(tabId) { it.copy(crashed = false, isLoading = tab.url != BrowserTabState.ABOUT_HOME, progress = 10) }
+        if (tab.url != BrowserTabState.ABOUT_HOME) {
+            runCatching { fresh.loadUri(tab.url) }
+        }
+    }
+
     fun loadInput(input: String, tabId: String? = _activeTabId.value) {
         val targetId = tabId ?: return
         val session = sessions[targetId] ?: return
         val trimmed = input.trim()
         if (trimmed.isBlank()) return
         if (trimmed == BrowserTabState.ABOUT_HOME) {
-            updateTab(targetId) { it.copy(url = BrowserTabState.ABOUT_HOME, title = "New Tab", isLoading = false, progress = 0) }
+            CrashLogger.lastUrl = BrowserTabState.ABOUT_HOME
+            updateTab(targetId) {
+                it.copy(url = BrowserTabState.ABOUT_HOME, title = "New Tab", isLoading = false, progress = 0, crashed = false)
+            }
             return
         }
         val url = resolveUrlOrSearch(trimmed)
-        updateTab(targetId) { it.copy(url = url, isSecure = url.startsWith("https://")) }
-        session.loadUri(url)
+        if (isXpiInstallUrl(url) && ::extensionManager.isInitialized) {
+            extensionManager.installXpiFromUrlAsync(url)
+            onToast("Inspecting .xpi package…")
+            return
+        }
+        CrashLogger.lastAction = "loadInput"
+        CrashLogger.lastUrl = url
+        updateTab(targetId) { it.copy(url = url, isSecure = url.startsWith("https://"), crashed = false) }
+        runCatching { session.loadUri(url) }
+            .onFailure { err ->
+                CrashLogger.recordNonFatal(context, "TabManager.loadInput", err)
+                onToast("Could not load URL: ${err.message}")
+            }
     }
 
     fun resolveUrlOrSearch(input: String): String {
@@ -235,19 +317,25 @@ class TabManager(
     }
 
     fun goBack(tabId: String? = _activeTabId.value) {
-        tabId?.let { sessions[it]?.goBack() }
+        tabId?.let { runCatching { sessions[it]?.goBack() } }
     }
 
     fun goForward(tabId: String? = _activeTabId.value) {
-        tabId?.let { sessions[it]?.goForward() }
+        tabId?.let { runCatching { sessions[it]?.goForward() } }
     }
 
     fun reload(tabId: String? = _activeTabId.value) {
-        tabId?.let { sessions[it]?.reload() }
+        val target = tabId ?: return
+        val tab = _tabs.value.firstOrNull { it.id == target }
+        if (tab?.crashed == true) {
+            recoverCrashedTab(target)
+        } else {
+            runCatching { sessions[target]?.reload() }
+        }
     }
 
     fun stop(tabId: String? = _activeTabId.value) {
-        tabId?.let { sessions[it]?.stop() }
+        tabId?.let { runCatching { sessions[it]?.stop() } }
     }
 
     fun getBridgePortSafe(): Int = if (::bridgeServer.isInitialized) bridgeServer.port else 0
@@ -256,6 +344,84 @@ class TabManager(
         if (::extensionManager.isInitialized) {
             runCatching { extensionManager.refreshList() }
                 .onFailure { onToast("Extensions unavailable: ${it.message}") }
+        }
+    }
+
+    fun saveMediaFromContextMenu(
+        rawUrl: String,
+        isImage: Boolean,
+        pageUrl: String?,
+        savedPrefix: String,
+        failedPrefix: String
+    ) {
+        if (rawUrl.isBlank()) {
+            onToast("$failedPrefix: Empty URL")
+            return
+        }
+        if (rawUrl.startsWith("blob:", ignoreCase = true)) {
+            if (!::extensionManager.isInitialized || safeModeEnabled) {
+                onToast("$failedPrefix: Blob saving requires normal mode")
+                return
+            }
+            extensionManager.extractBlobAsDataUrl(
+                tabUrl = pageUrl.orEmpty(),
+                blobUrl = rawUrl
+            ) { ok, dataUrl, mimeType, error ->
+                if (!ok || dataUrl.isNullOrBlank()) {
+                    onToast("$failedPrefix: ${error ?: "cross-origin restricted"}")
+                    return@extractBlobAsDataUrl
+                }
+                ioScope.launch {
+                    val result = MediaSaver.saveFromUrlOrDataUri(
+                        context = context,
+                        rawUrl = dataUrl,
+                        isImage = isImage,
+                        mimeTypeHint = mimeType
+                    )
+                    withContext(Dispatchers.Main) {
+                        result.onSuccess { saved ->
+                            store.addDownload(
+                                DownloadItem(
+                                    id = System.currentTimeMillis(),
+                                    fileName = saved.fileName,
+                                    url = rawUrl.take(120),
+                                    mimeType = saved.mimeType,
+                                    status = "Saved"
+                                )
+                            )
+                            onToast("$savedPrefix: ${saved.displayPath}")
+                        }.onFailure { err ->
+                            onToast("$failedPrefix: ${err.message}")
+                        }
+                    }
+                }
+            }
+            return
+        }
+
+        ioScope.launch {
+            val result = MediaSaver.saveFromUrlOrDataUri(
+                context = context,
+                rawUrl = rawUrl,
+                isImage = isImage,
+                referer = pageUrl
+            )
+            withContext(Dispatchers.Main) {
+                result.onSuccess { saved ->
+                    store.addDownload(
+                        DownloadItem(
+                            id = System.currentTimeMillis(),
+                            fileName = saved.fileName,
+                            url = if (rawUrl.startsWith("data:")) "data-uri" else rawUrl,
+                            mimeType = saved.mimeType,
+                            status = "Saved"
+                        )
+                    )
+                    onToast("$savedPrefix: ${saved.displayPath}")
+                }.onFailure { err ->
+                    onToast("$failedPrefix: ${err.message}")
+                }
+            }
         }
     }
 
@@ -352,6 +518,10 @@ class TabManager(
 
     fun openDevTools(isTablet: Boolean) {
         val active = getActiveTab() ?: return
+        if (safeModeEnabled) {
+            onToast("DevTools bridge is disabled in Safe Mode")
+            return
+        }
         if (!::bridgeServer.isInitialized) {
             onToast("DevTools bridge is still starting")
             return
@@ -360,6 +530,10 @@ class TabManager(
             val targetTabId = if (active.isDevToolsTab) devToolsTargetTabId ?: return else active.id
             devToolsTargetTabId = targetTabId
             val devToolsUrl = bridgeServer.buildDevToolsUrl(targetTabId)
+            if (devToolsUrl == "about:blank") {
+                onToast("DevTools bridge failed to bind local port")
+                return
+            }
 
             if (isTablet) {
                 getDevToolsSession().loadUri(devToolsUrl)
@@ -404,33 +578,58 @@ class TabManager(
     fun nuclearSessionPurge(doneMessage: String) {
         _isDevToolsOpen.value = false
         devToolsTargetTabId = null
-        sessions.values.forEach { it.close() }
+        sessions.values.forEach { runCatching { it.close() } }
         sessions.clear()
         _tabs.value = emptyList()
         store.clearHistory()
 
-        runtime.storageController.clearData(StorageController.ClearFlags.ALL).accept(
-            {
-                createTab(BrowserTabState.ABOUT_HOME, switchTo = true)
-                onToast(doneMessage)
-            },
-            {
-                createTab(BrowserTabState.ABOUT_HOME, switchTo = true)
-                onToast(doneMessage)
-            }
-        )
+        runCatching {
+            runtime.storageController.clearData(StorageController.ClearFlags.ALL).accept(
+                {
+                    createTab(BrowserTabState.ABOUT_HOME, switchTo = true)
+                    onToast(doneMessage)
+                },
+                {
+                    createTab(BrowserTabState.ABOUT_HOME, switchTo = true)
+                    onToast(doneMessage)
+                }
+            )
+        }.onFailure {
+            createTab(BrowserTabState.ABOUT_HOME, switchTo = true)
+            onToast(doneMessage)
+        }
     }
 
     fun shutdown() {
-        devToolsSession?.close()
+        runCatching { devToolsSession?.close() }
         devToolsSession = null
-        sessions.values.forEach { it.close() }
+        sessions.values.forEach { runCatching { it.close() } }
         sessions.clear()
-        if (::bridgeServer.isInitialized) bridgeServer.stop()
+        if (::bridgeServer.isInitialized) runCatching { bridgeServer.stop() }
+    }
+
+    private fun isXpiInstallUrl(url: String): Boolean {
+        val lower = url.lowercase()
+        val path = lower.substringBefore('?').substringBefore('#')
+        return path.endsWith(".xpi") ||
+            (lower.contains("addons.mozilla.org/") && lower.contains("/downloads/"))
     }
 
     private fun attachDelegates(tabId: String, session: GeckoSession) {
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onLoadRequest(
+                session: GeckoSession,
+                request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny> {
+                val uri = request.uri.orEmpty()
+                if (isXpiInstallUrl(uri) && ::extensionManager.isInitialized) {
+                    extensionManager.installXpiFromUrlAsync(uri)
+                    onToast("Inspecting .xpi package…")
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
+                return GeckoResult.fromValue(AllowOrDeny.ALLOW)
+            }
+
             override fun onLocationChange(
                 session: GeckoSession,
                 url: String?,
@@ -439,8 +638,9 @@ class TabManager(
             ) {
                 val safeUrl = url.orEmpty()
                 if (safeUrl.isNotBlank() && safeUrl != "about:blank") {
+                    if (tabId == _activeTabId.value) CrashLogger.lastUrl = safeUrl
                     updateTab(tabId) {
-                        it.copy(url = safeUrl, isSecure = safeUrl.startsWith("https://"))
+                        it.copy(url = safeUrl, isSecure = safeUrl.startsWith("https://"), crashed = false)
                     }
                     val title = _tabs.value.firstOrNull { it.id == tabId }?.title ?: safeUrl
                     if (!safeUrl.startsWith("http://127.0.0.1")) {
@@ -460,7 +660,7 @@ class TabManager(
 
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
-                updateTab(tabId) { it.copy(isLoading = true, progress = 10) }
+                updateTab(tabId) { it.copy(isLoading = true, progress = 10, crashed = false) }
             }
 
             override fun onProgressChange(session: GeckoSession, progress: Int) {
@@ -469,6 +669,7 @@ class TabManager(
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 updateTab(tabId) { it.copy(isLoading = false, progress = if (success) 100 else 0) }
+                if (!::extensionManager.isInitialized) return
                 val tab = _tabs.value.firstOrNull { it.id == tabId } ?: return
                 if (tab.isGrayscale) {
                     extensionManager.sendToDevToolsAgent(
@@ -490,15 +691,79 @@ class TabManager(
                 }
             }
 
+            override fun onCrash(session: GeckoSession) {
+                CrashLogger.recordNonFatal(context, "GeckoSession.onCrash", RuntimeException("Content process crashed on tab $tabId"))
+                updateTab(tabId) { it.copy(crashed = true, isLoading = false, progress = 0) }
+                onToast("Tab recovered after content crash")
+            }
+
+            override fun onKill(session: GeckoSession) {
+                CrashLogger.recordNonFatal(context, "GeckoSession.onKill", RuntimeException("Content process killed on tab $tabId"))
+                updateTab(tabId) { it.copy(crashed = true, isLoading = false, progress = 0) }
+            }
+
+            override fun onContextMenu(
+                session: GeckoSession,
+                screenX: Int,
+                screenY: Int,
+                element: GeckoSession.ContentDelegate.ContextElement
+            ) {
+                val src = element.srcUri?.takeIf { it.isNotBlank() }
+                val link = element.linkUri?.takeIf { it.isNotBlank() }
+                val pageUrl = _tabs.value.firstOrNull { it.id == tabId }?.url
+                val kind = when (element.type) {
+                    GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE -> {
+                        if (link != null) ContextMenuKind.IMAGE_AND_LINK else ContextMenuKind.IMAGE
+                    }
+                    GeckoSession.ContentDelegate.ContextElement.TYPE_VIDEO -> ContextMenuKind.VIDEO
+                    GeckoSession.ContentDelegate.ContextElement.TYPE_AUDIO -> ContextMenuKind.AUDIO
+                    else -> {
+                        if (src != null && link != null) ContextMenuKind.IMAGE_AND_LINK
+                        else if (src != null) ContextMenuKind.IMAGE
+                        else if (link != null) ContextMenuKind.LINK
+                        else return
+                    }
+                }
+                onContextMenu(
+                    ContextMenuTarget(
+                        kind = kind,
+                        srcUrl = src,
+                        linkUrl = link,
+                        title = element.title?.takeIf { it.isNotBlank() },
+                        altText = element.altText?.takeIf { it.isNotBlank() },
+                        pageUrl = pageUrl
+                    )
+                )
+            }
+
             override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
-                val url = response.uri
-                if (url.endsWith(".xpi", ignoreCase = true) ||
-                    response.headers["content-type"]?.contains("xpinstall", ignoreCase = true) == true
-                ) {
-                    extensionManager.installLocalXpiOrPrompt(url)
+                val url = response.uri.orEmpty()
+                if (url.isBlank()) return
+                val contentType = response.headers.entries
+                    .firstOrNull { it.key.equals("content-type", ignoreCase = true) }
+                    ?.value
+                    ?: "application/octet-stream"
+
+                if (isXpiInstallUrl(url) || contentType.contains("xpinstall", ignoreCase = true)) {
+                    if (::extensionManager.isInitialized) {
+                        extensionManager.installXpiFromUrlAsync(url)
+                        onToast("Inspecting .xpi package…")
+                    }
                     return
                 }
-                enqueueDownload(url, response.headers["content-type"] ?: "application/octet-stream")
+                if (url.startsWith("data:", ignoreCase = true) || url.startsWith("blob:", ignoreCase = true)) {
+                    val isImg = contentType.startsWith("image/", ignoreCase = true) ||
+                        url.startsWith("data:image/", ignoreCase = true)
+                    saveMediaFromContextMenu(
+                        rawUrl = url,
+                        isImage = isImg,
+                        pageUrl = _tabs.value.firstOrNull { it.id == tabId }?.url,
+                        savedPrefix = "Saved",
+                        failedPrefix = "Save failed"
+                    )
+                    return
+                }
+                enqueueDownload(url, contentType)
             }
         }
 
@@ -508,7 +773,17 @@ class TabManager(
                 permissions: Array<out String>?,
                 callback: GeckoSession.PermissionDelegate.Callback
             ) {
-                callback.grant()
+                val nonNull = permissions?.filterNotNull().orEmpty()
+                val list = Array(nonNull.size) { idx -> nonNull[idx] }
+                if (list.isEmpty()) {
+                    callback.grant()
+                    return
+                }
+                runCatching {
+                    onAndroidPermissionsRequest(list, callback)
+                }.onFailure {
+                    callback.reject()
+                }
             }
 
             override fun onContentPermissionRequest(
@@ -558,28 +833,71 @@ class TabManager(
         }
     }
 
-    private fun ExtensionManager.installLocalXpiOrPrompt(url: String) {
-        onOpenUrlInTab("about:blank")
-        runCatching {
-            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val req = DownloadManager.Request(Uri.parse(url))
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            dm.enqueue(req)
-        }
-        onToast("Installing .xpi: $url")
-        runtime.webExtensionController.install(url).accept(
-            { refreshList() },
-            { err -> onToast("Extension install failed: ${err?.message}") }
-        )
-    }
-
     private fun enqueueDownload(url: String, mimeType: String) {
+        val safeMime = mimeType.substringBefore(';').trim().ifBlank { "application/octet-stream" }
+        val guessed = runCatching { URLUtil.guessFileName(url, null, safeMime) }.getOrNull().orEmpty()
+        val ext = MediaSaver.extensionForMime(safeMime, "bin")
+        val fileName = MediaSaver.sanitizeFileName(guessed, ext)
+
+        // Use MediaSaver on Android 10+ for clean Scoped Storage & failure resilience
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ioScope.launch {
+                val dmOk = withContext(Dispatchers.Main) {
+                    runCatching {
+                        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                            ?: error("DownloadManager unavailable")
+                        val request = DownloadManager.Request(Uri.parse(url))
+                            .setTitle(fileName)
+                            .setMimeType(safeMime)
+                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                        val downloadId = dm.enqueue(request)
+                        store.addDownload(
+                            DownloadItem(
+                                id = downloadId,
+                                fileName = fileName,
+                                url = url,
+                                mimeType = safeMime,
+                                status = "Downloading"
+                            )
+                        )
+                        onToast("Downloading: $fileName")
+                        true
+                    }.getOrDefault(false)
+                }
+                if (!dmOk) {
+                    val saved = MediaSaver.saveFromUrlOrDataUri(
+                        context = context,
+                        rawUrl = url,
+                        isImage = safeMime.startsWith("image/", ignoreCase = true),
+                        mimeTypeHint = safeMime
+                    )
+                    withContext(Dispatchers.Main) {
+                        saved.onSuccess { res ->
+                            store.addDownload(
+                                DownloadItem(
+                                    id = System.currentTimeMillis(),
+                                    fileName = res.fileName,
+                                    url = url,
+                                    mimeType = res.mimeType,
+                                    status = "Saved"
+                                )
+                            )
+                            onToast("Saved: ${res.displayPath}")
+                        }.onFailure { err ->
+                            onToast("Download failed: ${err.message}")
+                        }
+                    }
+                }
+            }
+            return
+        }
+
         runCatching {
-            val fileName = URLUtil.guessFileName(url, null, mimeType)
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val request = DownloadManager.Request(Uri.parse(url))
                 .setTitle(fileName)
-                .setMimeType(mimeType)
+                .setMimeType(safeMime)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
             val downloadId = dm.enqueue(request)
@@ -588,7 +906,7 @@ class TabManager(
                     id = downloadId,
                     fileName = fileName,
                     url = url,
-                    mimeType = mimeType,
+                    mimeType = safeMime,
                     status = "Downloading"
                 )
             )

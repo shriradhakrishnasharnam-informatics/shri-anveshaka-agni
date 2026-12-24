@@ -53,7 +53,8 @@ class BrowserStore(context: Context) {
         remoteDebuggingEnabled = prefs.getBoolean("remote_debugging_enabled", false),
         languageTag = prefs.getString("language_tag", "en") ?: "en",
         tabBarBgImagePath = prefs.getString("tab_bar_bg_image_path", null)?.takeIf { it.isNotBlank() },
-        tabBarBgVersion = prefs.getLong("tab_bar_bg_version", 0L)
+        tabBarBgVersion = prefs.getLong("tab_bar_bg_version", 0L),
+        tabBarBgDimAlpha = prefs.getFloat("tab_bar_bg_dim_alpha", 0.45f).coerceIn(0f, 0.90f)
     )
 
     fun updateSettings(transform: (BrowserSettings) -> BrowserSettings) {
@@ -76,6 +77,7 @@ class BrowserStore(context: Context) {
             .putString("language_tag", next.languageTag)
             .putString("tab_bar_bg_image_path", next.tabBarBgImagePath)
             .putLong("tab_bar_bg_version", next.tabBarBgVersion)
+            .putFloat("tab_bar_bg_dim_alpha", next.tabBarBgDimAlpha.coerceIn(0f, 0.90f))
             .apply()
     }
 

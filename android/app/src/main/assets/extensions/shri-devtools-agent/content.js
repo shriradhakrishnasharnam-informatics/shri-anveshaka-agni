@@ -548,6 +548,24 @@
     if (msg.type === "shri_browser_action") {
       if (msg.action === "grayscale") setGrayscale(msg.enabled);
       if (msg.action === "reader") setReaderMode(msg.enabled);
+      if (msg.action === "extract_blob" && msg.value) {
+        return fetch(String(msg.value))
+          .then((res) => {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.blob();
+          })
+          .then((blob) => new Promise((resolve, reject) => {
+            if (blob.size > 20 * 1024 * 1024) {
+              reject(new Error("Blob exceeds 20 MB limit"));
+              return;
+            }
+            const reader = new FileReader();
+            reader.onloadend = () => resolve({ ok: true, dataUrl: String(reader.result || ""), mimeType: blob.type || "" });
+            reader.onerror = () => reject(new Error("Blob read failed"));
+            reader.readAsDataURL(blob);
+          }))
+          .catch((err) => ({ ok: false, error: err && err.message ? err.message : "Blob blocked" }));
+      }
       return Promise.resolve({ ok: true });
     }
     return undefined;
