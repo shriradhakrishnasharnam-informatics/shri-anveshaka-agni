@@ -13,6 +13,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,8 +26,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,32 +48,33 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -92,6 +92,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -99,19 +103,26 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsControllerCompat
@@ -143,17 +154,26 @@ import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.SettingsScreen
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.SitePermissionDialog
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.TabGridSheet
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.VpnSheet
-import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.theme.ShriCream
-import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.theme.ShriGold
-import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.theme.ShriMagenta
-import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.theme.ShriSaffron
-import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.theme.ShriVermilion
 import `in`.shriradhakrishnasharnam.anveshaka.agni.vpn.EffectiveVpnState
 import `in`.shriradhakrishnasharnam.anveshaka.agni.vpn.WireGuardConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URI
+
+private val AgniEmber = Color(0xFFD9531E)
+private val AgniCrimson = Color(0xFF9E1B32)
+private val AgniMaroon = Color(0xFF3D0A24)
+private val AgniGoldLight = Color(0xFFFFF6D5)
+private val AgniGold = Color(0xFFF2C45A)
+
+private val AgniIconGradientBrush = Brush.linearGradient(
+    colors = listOf(AgniGoldLight, AgniGold, AgniEmber)
+)
+
+private val AgniActiveGradientBrush = Brush.linearGradient(
+    colors = listOf(AgniGold, AgniEmber, AgniCrimson)
+)
 
 private data class ResolvedChromePalette(
     val frameBg: Color,
@@ -168,8 +188,87 @@ private data class ResolvedChromePalette(
     val fieldBg: Color,
     val fieldText: Color,
     val fieldBorder: Color,
-    val hasCustomImage: Boolean
+    val hasCustomImage: Boolean,
+    val grayscale: Boolean
 )
+
+@Composable
+private fun AgniIcon(
+    imageVector: ImageVector,
+    contentDescription: String?,
+    grayscale: Boolean,
+    fallbackTint: Color,
+    enabled: Boolean = true,
+    active: Boolean = false,
+    size: Dp = 20.dp
+) {
+    if (grayscale) {
+        Icon(
+            imageVector = imageVector,
+            contentDescription = contentDescription,
+            tint = if (enabled) fallbackTint else fallbackTint.copy(alpha = 0.35f),
+            modifier = Modifier.size(size)
+        )
+    } else {
+        val brush = if (active) AgniActiveGradientBrush else AgniIconGradientBrush
+        Icon(
+            imageVector = imageVector,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier
+                .size(size)
+                .graphicsLayer(alpha = if (enabled) 0.99f else 0.32f)
+                .drawWithCache {
+                    onDrawWithContent {
+                        drawContent()
+                        drawRect(brush = brush, blendMode = BlendMode.SrcAtop)
+                    }
+                }
+        )
+    }
+}
+
+@Composable
+private fun AgniToolbarButton(
+    icon: ImageVector,
+    contentDescription: String,
+    chrome: ResolvedChromePalette,
+    enabled: Boolean = true,
+    active: Boolean = false,
+    buttonSize: Dp = 38.dp,
+    iconSize: Dp = 20.dp,
+    onClick: () -> Unit
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(buttonSize)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(
+                    when {
+                        active && !chrome.grayscale -> AgniEmber.copy(alpha = 0.22f)
+                        active -> chrome.iconTint.copy(alpha = 0.14f)
+                        else -> Color.Transparent
+                    }
+                )
+        ) {
+            AgniIcon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                grayscale = chrome.grayscale,
+                fallbackTint = chrome.iconTint,
+                enabled = enabled,
+                active = active,
+                size = iconSize
+            )
+        }
+    }
+}
 
 @Composable
 fun BrowserScreen(
@@ -293,14 +392,15 @@ fun BrowserScreen(
             tabInactiveBg = if (headerBitmap != null) Color.Black.copy(alpha = 0.28f) else Color.Transparent,
             tabActiveText = tabActiveTextColor,
             tabInactiveText = tabInactiveTextColor,
-            tabLineColor = fx.tabLine?.let { Color(it) } ?: colorScheme.primary,
+            tabLineColor = fx.tabLine?.let { Color(it) } ?: AgniGold,
             toolbarBg = toolbarColor,
             toolbarText = toolbarTextColor,
             iconTint = iconColor,
             fieldBg = fieldColor,
             fieldText = fieldTextColor,
             fieldBorder = fieldBorderColor,
-            hasCustomImage = headerBitmap != null
+            hasCustomImage = headerBitmap != null,
+            grayscale = settings.grayscaleMode
         )
     }
 
@@ -314,7 +414,6 @@ fun BrowserScreen(
         }
     }
 
-    var addressInput by remember { mutableStateOf("") }
     var showFindBar by remember { mutableStateOf(false) }
     var findQuery by remember { mutableStateOf("") }
     var showTabGrid by remember { mutableStateOf(false) }
@@ -327,7 +426,7 @@ fun BrowserScreen(
     var showSettingsScreen by remember { mutableStateOf(false) }
     var showOverflow by remember { mutableStateOf(false) }
     var showPurgeDialog by remember { mutableStateOf(false) }
-    var devToolsSplitFraction by remember { mutableFloatStateOf(0.42f) }
+    var devToolsSplitFraction by remember { mutableFloatStateOf(0.45f) }
 
     val purgeDoneText = stringResource(R.string.session_purge_done)
     val copiedText = stringResource(R.string.copied_toast)
@@ -351,11 +450,6 @@ fun BrowserScreen(
             cm?.setPrimaryClip(ClipData.newPlainText("url", text))
             onToast(copiedText)
         }.onFailure { onToast("$actionErrPrefix: ${it.message}") }
-    }
-
-    LaunchedEffect(activeTab?.id, activeTab?.url) {
-        val u = activeTab?.url.orEmpty()
-        addressInput = if (u == BrowserTabState.ABOUT_HOME) "" else u
     }
 
     // Full-screen modern Settings destination
@@ -400,6 +494,7 @@ fun BrowserScreen(
         return
     }
 
+    val activeUrlForBar = activeTab?.url?.takeUnless { it == BrowserTabState.ABOUT_HOME }.orEmpty()
     val isBookmarked = activeTab != null && store.isBookmarked(activeTab.url)
     val dimAlpha = settings.tabBarBgDimAlpha.coerceIn(0f, 0.85f)
     val isWebArticleCandidate = activeTab != null && activeTab.url.startsWith("http")
@@ -469,14 +564,13 @@ fun BrowserScreen(
                         )
                         ResponsiveTabletToolbar(
                             activeTab = activeTab,
-                            addressInput = addressInput,
+                            currentUrl = activeUrlForBar,
                             isBookmarked = isBookmarked,
                             isWebPage = isWebArticleCandidate,
                             isDevToolsOpen = isDevToolsOpen,
                             vpnActive = vpnActive,
                             chrome = chrome,
-                            onAddressChange = { addressInput = it },
-                            onSubmitUrl = { tabManager.loadInput(addressInput) },
+                            onSubmitUrl = { query -> tabManager.loadInput(query) },
                             onBack = { tabManager.goBack() },
                             onForward = { tabManager.goForward() },
                             onReloadOrStop = { if (activeTab?.isLoading == true) tabManager.stop() else tabManager.reload() },
@@ -525,12 +619,12 @@ fun BrowserScreen(
                     TextButton(onClick = { tabManager.findInPage(findQuery, false) }) { Text("↑") }
                     TextButton(onClick = { tabManager.findInPage(findQuery, true) }) { Text("↓") }
                     IconButton(onClick = { showFindBar = false; findQuery = ""; tabManager.clearFind() }) {
-                        Icon(Icons.Outlined.Close, stringResource(R.string.close))
+                        Icon(Icons.Rounded.Close, stringResource(R.string.close))
                     }
                 }
             }
 
-            // Main content area + Native DevTools Split Pane / Full Sheet
+            // Main content area + DevTools Split Pane / Full Sheet
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 val activeContent: @Composable (Modifier) -> Unit = { mod ->
                     val article = readerArticle
@@ -550,15 +644,13 @@ fun BrowserScreen(
                         activeTab == null || activeTab.url == BrowserTabState.ABOUT_HOME -> ShriHomeDashboard(
                             modifier = mod,
                             showQuickLinks = settings.showQuickLinks,
+                            grayscale = settings.grayscaleMode,
                             homePhotoBitmap = homePhotoBitmap,
                             homePhotoScale = settings.homePhotoScale,
                             homePhotoStyle = settings.homePhotoStyle,
                             homePhotoDimAlpha = settings.homePhotoDimAlpha,
                             homePhotoFilter = if (settings.homePhotoSyncGrayscale) grayscaleFilter else null,
                             onNavigate = { url -> tabManager.loadInput(url) },
-                            onOpenExtensions = { tabManager.refreshExtensionsSafe(); extensionsInitialTab = 0; showExtensions = true },
-                            onOpenThemes = { tabManager.refreshExtensionsSafe(); extensionsInitialTab = 1; showExtensions = true },
-                            onOpenDevTools = { tabManager.openDevTools() },
                             onPickHomePhoto = onPickHomePhoto,
                             onLanguageChange = onLanguageChange,
                             currentLang = settings.languageTag
@@ -607,8 +699,8 @@ fun BrowserScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(10.dp)
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                                    .pointerInput(Unit) { detectDragGestures { _, d -> devToolsSplitFraction = (devToolsSplitFraction - d.y / 1200f).coerceIn(0.24f, 0.72f) } }
+                                    .background(Brush.horizontalGradient(listOf(AgniEmber, AgniGold, AgniCrimson)))
+                                    .pointerInput(Unit) { detectDragGestures { _, d -> devToolsSplitFraction = (devToolsSplitFraction - d.y / 1200f).coerceIn(0.24f, 0.78f) } }
                             )
                             devToolsPanelComposable(Modifier.weight(devToolsSplitFraction).fillMaxWidth())
                         }
@@ -618,8 +710,8 @@ fun BrowserScreen(
                                 modifier = Modifier
                                     .width(10.dp)
                                     .fillMaxHeight()
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                                    .pointerInput(Unit) { detectDragGestures { _, d -> devToolsSplitFraction = (devToolsSplitFraction - d.x / 1600f).coerceIn(0.26f, 0.68f) } }
+                                    .background(Brush.verticalGradient(listOf(AgniEmber, AgniGold, AgniCrimson)))
+                                    .pointerInput(Unit) { detectDragGestures { _, d -> devToolsSplitFraction = (devToolsSplitFraction - d.x / 1600f).coerceIn(0.26f, 0.72f) } }
                             )
                             devToolsPanelComposable(Modifier.weight(devToolsSplitFraction).fillMaxHeight())
                         }
@@ -650,35 +742,55 @@ fun BrowserScreen(
                     modifier = Modifier.fillMaxWidth().background(chrome.toolbarBg).padding(horizontal = 8.dp, vertical = 6.dp)
                 ) {
                     AddressBarPill(
-                        value = addressInput,
+                        tabKey = activeTab?.id,
+                        currentUrl = activeUrlForBar,
                         isSecure = activeTab?.isSecure == true,
                         isBookmarked = isBookmarked,
                         isWebPage = isWebArticleCandidate,
                         isReaderActive = readerArticle != null,
                         showBookmarkInside = false,
                         chrome = chrome,
-                        onValueChange = { addressInput = it },
-                        onSubmit = { tabManager.loadInput(addressInput) },
+                        onSubmit = { query -> tabManager.loadInput(query) },
                         onToggleReader = { tabManager.toggleReaderMode() },
                         onToggleBookmark = {},
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = { showVpnSheet = true }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Outlined.Shield, stringResource(R.string.vpn_title), tint = if (vpnActive) chrome.tabLineColor else chrome.iconTint, modifier = Modifier.size(20.dp))
-                    }
+                    AgniToolbarButton(
+                        icon = Icons.Rounded.VerifiedUser,
+                        contentDescription = stringResource(R.string.vpn_title),
+                        chrome = chrome,
+                        active = vpnActive,
+                        buttonSize = 36.dp,
+                        iconSize = 20.dp,
+                        onClick = { showVpnSheet = true }
+                    )
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(2.dp, chrome.iconTint, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(9.dp))
+                            .border(
+                                width = 1.8.dp,
+                                brush = if (chrome.grayscale) SolidColor(chrome.iconTint) else AgniIconGradientBrush,
+                                shape = RoundedCornerShape(9.dp)
+                            )
                             .clickable { showTabGrid = true }
                     ) {
-                        Text("${tabs.size}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = chrome.iconTint)
+                        Text(
+                            "${tabs.size}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = if (chrome.grayscale) chrome.iconTint else AgniGoldLight
+                        )
                     }
-                    IconButton(onClick = { showOverflow = true }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Outlined.MoreVert, stringResource(R.string.more_options), tint = chrome.iconTint)
-                    }
+                    AgniToolbarButton(
+                        icon = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.more_options),
+                        chrome = chrome,
+                        buttonSize = 36.dp,
+                        iconSize = 20.dp,
+                        onClick = { showOverflow = true }
+                    )
                 }
             }
         }
@@ -860,11 +972,21 @@ private fun TabletTabStrip(
             Column(
                 modifier = Modifier
                     .padding(end = 4.dp)
-                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                    .clip(RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))
                     .background(if (selected) chrome.tabSelectedBg.copy(alpha = if (chrome.hasCustomImage) 0.92f else 1f) else chrome.tabInactiveBg)
                     .clickable { onSelect(tab.id) }
             ) {
-                if (selected) Box(modifier = Modifier.width(172.dp).height(2.5.dp).background(chrome.tabLineColor))
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .width(172.dp)
+                            .height(2.5.dp)
+                            .background(
+                                if (chrome.grayscale) SolidColor(chrome.tabLineColor)
+                                else Brush.horizontalGradient(listOf(AgniEmber, AgniGold, AgniCrimson))
+                            )
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 5.dp, bottom = 5.dp)
@@ -879,85 +1001,167 @@ private fun TabletTabStrip(
                         modifier = Modifier.width(136.dp)
                     )
                     IconButton(onClick = { onClose(tab.id) }, modifier = Modifier.size(22.dp)) {
-                        Icon(Icons.Outlined.Close, stringResource(R.string.close_tab), tint = textColor, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Rounded.Close, stringResource(R.string.close_tab), tint = textColor, modifier = Modifier.size(14.dp))
                     }
                 }
             }
         }
-        IconButton(onClick = onNewTab, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Outlined.Add, stringResource(R.string.new_tab), tint = if (chrome.hasCustomImage) Color.White else chrome.iconTint)
-        }
+        AgniToolbarButton(
+            icon = Icons.Rounded.Add,
+            contentDescription = stringResource(R.string.new_tab),
+            chrome = chrome,
+            buttonSize = 32.dp,
+            iconSize = 18.dp,
+            onClick = onNewTab
+        )
     }
 }
 
+/**
+ * Focus-isolated TextFieldValue address bar: typing never resets cursor to index 0.
+ */
 @Composable
 private fun AddressBarPill(
-    value: String,
+    tabKey: String?,
+    currentUrl: String,
     isSecure: Boolean,
     isBookmarked: Boolean,
     isWebPage: Boolean,
     isReaderActive: Boolean,
     showBookmarkInside: Boolean,
     chrome: ResolvedChromePalette,
-    onValueChange: (String) -> Unit,
-    onSubmit: () -> Unit,
+    onSubmit: (String) -> Unit,
     onToggleReader: () -> Unit,
     onToggleBookmark: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val focusManager = LocalFocusManager.current
+    var isFocused by remember { mutableStateOf(false) }
+    var fieldValue by remember {
+        mutableStateOf(
+            TextFieldValue(
+                text = currentUrl,
+                selection = TextRange(currentUrl.length)
+            )
+        )
+    }
+
+    // Only sync browser navigation URL when the user is NOT actively typing.
+    LaunchedEffect(tabKey, currentUrl, isFocused) {
+        if (!isFocused && fieldValue.text != currentUrl) {
+            fieldValue = TextFieldValue(
+                text = currentUrl,
+                selection = TextRange(currentUrl.length)
+            )
+        }
+    }
+
+    val pillBorderBrush = when {
+        isFocused && !chrome.grayscale -> Brush.horizontalGradient(listOf(AgniEmber, AgniGold, AgniCrimson))
+        isFocused -> SolidColor(chrome.iconTint)
+        else -> SolidColor(chrome.fieldBorder)
+    }
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(42.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(chrome.fieldBg.copy(alpha = if (chrome.hasCustomImage) 0.94f else 1f))
-            .border(1.dp, chrome.fieldBorder, RoundedCornerShape(22.dp))
+            .border(if (isFocused) 1.5.dp else 1.dp, pillBorderBrush, RoundedCornerShape(22.dp))
             .padding(horizontal = 10.dp)
     ) {
-        Icon(
-            if (isSecure) Icons.Outlined.Lock else Icons.Outlined.Public,
-            null,
-            tint = if (isSecure) chrome.tabLineColor else chrome.fieldText.copy(alpha = 0.72f),
-            modifier = Modifier.size(16.dp)
+        AgniIcon(
+            imageVector = when {
+                isFocused -> Icons.Rounded.Search
+                isSecure -> Icons.Rounded.Lock
+                else -> Icons.Rounded.Public
+            },
+            contentDescription = null,
+            grayscale = chrome.grayscale,
+            fallbackTint = if (isSecure) chrome.tabLineColor else chrome.fieldText.copy(alpha = 0.72f),
+            active = isSecure || isFocused,
+            size = 17.dp
         )
         Spacer(Modifier.width(8.dp))
         Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text(stringResource(R.string.search_or_enter_url), color = chrome.fieldText.copy(alpha = 0.6f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (fieldValue.text.isEmpty()) {
+                Text(
+                    stringResource(R.string.search_or_enter_url),
+                    color = chrome.fieldText.copy(alpha = 0.6f),
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
+                value = fieldValue,
+                onValueChange = { updated -> fieldValue = updated },
                 singleLine = true,
                 textStyle = TextStyle(color = chrome.fieldText, fontSize = 14.sp),
-                cursorBrush = SolidColor(chrome.fieldText),
+                cursorBrush = SolidColor(if (chrome.grayscale) chrome.fieldText else AgniGold),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { onSubmit() }),
-                modifier = Modifier.fillMaxWidth()
+                keyboardActions = KeyboardActions(
+                    onGo = {
+                        val query = fieldValue.text.trim()
+                        if (query.isNotEmpty()) {
+                            focusManager.clearFocus()
+                            onSubmit(query)
+                        }
+                    }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { state ->
+                        val gained = state.isFocused && !isFocused
+                        isFocused = state.isFocused
+                        if (gained) {
+                            val len = fieldValue.text.length
+                            fieldValue = fieldValue.copy(
+                                selection = if (fieldValue.text.startsWith("http")) {
+                                    TextRange(0, len)
+                                } else {
+                                    TextRange(len)
+                                }
+                            )
+                        }
+                    }
             )
         }
-        if (isWebPage) {
+        if (isWebPage && !isFocused) {
             IconButton(onClick = onToggleReader, modifier = Modifier.size(28.dp)) {
-                Icon(
-                    Icons.Outlined.MenuBook,
-                    stringResource(R.string.reader_mode),
-                    tint = if (isReaderActive) chrome.tabLineColor else chrome.fieldText.copy(alpha = 0.72f),
-                    modifier = Modifier.size(17.dp)
+                AgniIcon(
+                    imageVector = Icons.Rounded.AutoStories,
+                    contentDescription = stringResource(R.string.reader_mode),
+                    grayscale = chrome.grayscale,
+                    fallbackTint = chrome.fieldText.copy(alpha = 0.75f),
+                    active = isReaderActive,
+                    size = 17.dp
                 )
             }
         }
-        if (value.isNotEmpty()) {
-            IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Outlined.Close, stringResource(R.string.close), tint = chrome.fieldText.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+        if (fieldValue.text.isNotEmpty()) {
+            IconButton(
+                onClick = { fieldValue = TextFieldValue("") },
+                modifier = Modifier.size(28.dp)
+            ) {
+                Icon(
+                    Icons.Rounded.Close,
+                    stringResource(R.string.close),
+                    tint = chrome.fieldText.copy(alpha = 0.72f),
+                    modifier = Modifier.size(16.dp)
+                )
             }
         }
-        if (showBookmarkInside) {
+        if (showBookmarkInside && !isFocused) {
             IconButton(onClick = onToggleBookmark, modifier = Modifier.size(28.dp)) {
-                Icon(
-                    if (isBookmarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-                    stringResource(R.string.bookmark_page),
-                    tint = if (isBookmarked) chrome.tabLineColor else chrome.fieldText.copy(alpha = 0.75f),
-                    modifier = Modifier.size(18.dp)
+                AgniIcon(
+                    imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                    contentDescription = stringResource(R.string.bookmark_page),
+                    grayscale = chrome.grayscale,
+                    fallbackTint = chrome.fieldText.copy(alpha = 0.78f),
+                    active = isBookmarked,
+                    size = 18.dp
                 )
             }
         }
@@ -967,14 +1171,13 @@ private fun AddressBarPill(
 @Composable
 private fun ResponsiveTabletToolbar(
     activeTab: BrowserTabState?,
-    addressInput: String,
+    currentUrl: String,
     isBookmarked: Boolean,
     isWebPage: Boolean,
     isDevToolsOpen: Boolean,
     vpnActive: Boolean,
     chrome: ResolvedChromePalette,
-    onAddressChange: (String) -> Unit,
-    onSubmitUrl: () -> Unit,
+    onSubmitUrl: (String) -> Unit,
     onBack: () -> Unit,
     onForward: () -> Unit,
     onReloadOrStop: () -> Unit,
@@ -994,35 +1197,48 @@ private fun ResponsiveTabletToolbar(
             .background(if (chrome.hasCustomImage) chrome.toolbarBg.copy(alpha = 0.72f) else chrome.toolbarBg)
     ) {
         val isWideLandscape = maxWidth >= 840.dp
-        val navBtnSize = 40.dp
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp)
         ) {
-            IconButton(onClick = onBack, enabled = activeTab?.canGoBack == true, modifier = Modifier.size(navBtnSize)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), tint = if (activeTab?.canGoBack == true) chrome.iconTint else chrome.iconTint.copy(alpha = 0.35f), modifier = Modifier.size(20.dp))
-            }
-            IconButton(onClick = onForward, enabled = activeTab?.canGoForward == true, modifier = Modifier.size(navBtnSize)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(R.string.forward), tint = if (activeTab?.canGoForward == true) chrome.iconTint else chrome.iconTint.copy(alpha = 0.35f), modifier = Modifier.size(20.dp))
-            }
-            IconButton(onClick = onReloadOrStop, modifier = Modifier.size(navBtnSize)) {
-                Icon(if (activeTab?.isLoading == true) Icons.Outlined.Close else Icons.Outlined.Refresh, stringResource(if (activeTab?.isLoading == true) R.string.stop else R.string.reload), tint = chrome.iconTint, modifier = Modifier.size(20.dp))
-            }
-            IconButton(onClick = onHome, modifier = Modifier.size(navBtnSize)) {
-                Icon(Icons.Outlined.Home, stringResource(R.string.home), tint = chrome.iconTint, modifier = Modifier.size(20.dp))
-            }
+            AgniToolbarButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                chrome = chrome,
+                enabled = activeTab?.canGoBack == true,
+                onClick = onBack
+            )
+            AgniToolbarButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = stringResource(R.string.forward),
+                chrome = chrome,
+                enabled = activeTab?.canGoForward == true,
+                onClick = onForward
+            )
+            AgniToolbarButton(
+                icon = if (activeTab?.isLoading == true) Icons.Rounded.Close else Icons.Rounded.Refresh,
+                contentDescription = stringResource(if (activeTab?.isLoading == true) R.string.stop else R.string.reload),
+                chrome = chrome,
+                onClick = onReloadOrStop
+            )
+            AgniToolbarButton(
+                icon = Icons.Rounded.Home,
+                contentDescription = stringResource(R.string.home),
+                chrome = chrome,
+                onClick = onHome
+            )
 
             AddressBarPill(
-                value = addressInput,
+                tabKey = activeTab?.id,
+                currentUrl = currentUrl,
                 isSecure = activeTab?.isSecure == true,
                 isBookmarked = isBookmarked,
                 isWebPage = isWebPage,
                 isReaderActive = activeTab?.isReaderMode == true,
                 showBookmarkInside = true,
                 chrome = chrome,
-                onValueChange = onAddressChange,
                 onSubmit = onSubmitUrl,
                 onToggleReader = onToggleReader,
                 onToggleBookmark = onToggleBookmark,
@@ -1031,9 +1247,13 @@ private fun ResponsiveTabletToolbar(
 
             // Shield / VPN button with live status dot
             Box(contentAlignment = Alignment.Center) {
-                IconButton(onClick = onOpenVpn, modifier = Modifier.size(navBtnSize)) {
-                    Icon(Icons.Outlined.Shield, stringResource(R.string.vpn_title), tint = if (vpnActive) chrome.tabLineColor else chrome.iconTint, modifier = Modifier.size(20.dp))
-                }
+                AgniToolbarButton(
+                    icon = Icons.Rounded.VerifiedUser,
+                    contentDescription = stringResource(R.string.vpn_title),
+                    chrome = chrome,
+                    active = vpnActive,
+                    onClick = onOpenVpn
+                )
                 if (vpnActive) {
                     Box(
                         modifier = Modifier
@@ -1047,23 +1267,39 @@ private fun ResponsiveTabletToolbar(
             }
 
             if (isWideLandscape) {
-                IconButton(onClick = onOpenBookmarks, modifier = Modifier.size(navBtnSize)) {
-                    Icon(Icons.Outlined.Bookmark, stringResource(R.string.bookmarks), tint = chrome.iconTint, modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = onOpenDownloads, modifier = Modifier.size(navBtnSize)) {
-                    Icon(Icons.Outlined.Download, stringResource(R.string.downloads), tint = chrome.iconTint, modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = onToggleDevTools, modifier = Modifier.size(navBtnSize)) {
-                    Icon(Icons.Outlined.Code, stringResource(R.string.devtools), tint = if (isDevToolsOpen) chrome.tabLineColor else chrome.iconTint, modifier = Modifier.size(20.dp))
-                }
+                AgniToolbarButton(
+                    icon = Icons.Rounded.Bookmark,
+                    contentDescription = stringResource(R.string.bookmarks),
+                    chrome = chrome,
+                    onClick = onOpenBookmarks
+                )
+                AgniToolbarButton(
+                    icon = Icons.Rounded.Download,
+                    contentDescription = stringResource(R.string.downloads),
+                    chrome = chrome,
+                    onClick = onOpenDownloads
+                )
+                AgniToolbarButton(
+                    icon = Icons.Rounded.Terminal,
+                    contentDescription = stringResource(R.string.devtools),
+                    chrome = chrome,
+                    active = isDevToolsOpen,
+                    onClick = onToggleDevTools
+                )
             }
 
-            IconButton(onClick = onOpenExtensions, modifier = Modifier.size(navBtnSize)) {
-                Icon(Icons.Outlined.Extension, stringResource(R.string.extensions), tint = chrome.iconTint, modifier = Modifier.size(20.dp))
-            }
-            IconButton(onClick = onOpenOverflow, modifier = Modifier.size(navBtnSize)) {
-                Icon(Icons.Outlined.MoreVert, stringResource(R.string.more_options), tint = chrome.iconTint, modifier = Modifier.size(20.dp))
-            }
+            AgniToolbarButton(
+                icon = Icons.Rounded.Extension,
+                contentDescription = stringResource(R.string.extensions),
+                chrome = chrome,
+                onClick = onOpenExtensions
+            )
+            AgniToolbarButton(
+                icon = Icons.Rounded.MoreVert,
+                contentDescription = stringResource(R.string.more_options),
+                chrome = chrome,
+                onClick = onOpenOverflow
+            )
         }
     }
 }
@@ -1075,7 +1311,7 @@ private fun TabCrashedRecoveryView(modifier: Modifier = Modifier, onReload: () -
         verticalArrangement = Arrangement.Center,
         modifier = modifier.fillMaxSize().padding(28.dp)
     ) {
-        Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(56.dp))
+        Icon(Icons.Rounded.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(56.dp))
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.tab_crashed_title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
@@ -1088,53 +1324,68 @@ private fun TabCrashedRecoveryView(modifier: Modifier = Modifier, onReload: () -
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShriHomeDashboard(
     modifier: Modifier = Modifier,
     showQuickLinks: Boolean,
+    grayscale: Boolean,
     homePhotoBitmap: ImageBitmap?,
     homePhotoScale: HomepagePhotoScale,
     homePhotoStyle: HomepagePhotoStyle,
     homePhotoDimAlpha: Float,
     homePhotoFilter: ColorFilter?,
     onNavigate: (String) -> Unit,
-    onOpenExtensions: () -> Unit,
-    onOpenThemes: () -> Unit,
-    onOpenDevTools: () -> Unit,
     onPickHomePhoto: () -> Unit,
     onLanguageChange: (String) -> Unit,
     currentLang: String
 ) {
-    var homeQuery by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    var homeQuery by remember { mutableStateOf(TextFieldValue("")) }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = 28.dp, bottom = 24.dp)
+            .padding(top = 30.dp, bottom = 24.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
         ) {
+            // Official Circular Shri Anveshaka Agni Lotus Logo
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.linearGradient(listOf(ShriSaffron, ShriVermilion, ShriMagenta)))
-                    .border(3.dp, ShriGold, RoundedCornerShape(18.dp))
+                    .size(92.dp)
+                    .shadow(
+                        elevation = 14.dp,
+                        shape = CircleShape,
+                        spotColor = if (grayscale) Color.Black else AgniEmber
+                    )
+                    .clip(CircleShape)
+                    .background(if (grayscale) MaterialTheme.colorScheme.surfaceVariant else AgniMaroon)
+                    .border(
+                        width = 2.dp,
+                        brush = if (grayscale) SolidColor(MaterialTheme.colorScheme.outline) else AgniIconGradientBrush,
+                        shape = CircleShape
+                    )
             ) {
-                Text("श्री", color = ShriCream, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                Image(
+                    painter = painterResource(id = R.drawable.ic_shri_agni_logo),
+                    contentDescription = stringResource(R.string.app_name),
+                    colorFilter = if (grayscale) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
+
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Text(stringResource(R.string.engine_badge), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.new_tab_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("hi" to "हिन्दी", "en" to "English", "sa" to "संस्कृतम्").forEach { (tag, label) ->
@@ -1147,41 +1398,114 @@ private fun ShriHomeDashboard(
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { onLanguageChange(tag) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(22.dp))
             OutlinedTextField(
                 value = homeQuery,
-                onValueChange = { homeQuery = it },
+                onValueChange = { updated -> homeQuery = updated },
                 placeholder = { Text(stringResource(R.string.search_or_enter_url)) },
+                leadingIcon = {
+                    AgniIcon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        grayscale = grayscale,
+                        fallbackTint = MaterialTheme.colorScheme.primary,
+                        size = 20.dp
+                    )
+                },
+                trailingIcon = {
+                    if (homeQuery.text.isNotEmpty()) {
+                        IconButton(onClick = { homeQuery = TextFieldValue("") }) {
+                            Icon(Icons.Rounded.Close, stringResource(R.string.close), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = if (grayscale) MaterialTheme.colorScheme.primary else AgniGold,
+                    cursorColor = if (grayscale) MaterialTheme.colorScheme.primary else AgniGold
+                ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { if (homeQuery.isNotBlank()) onNavigate(homeQuery) }),
+                keyboardActions = KeyboardActions(
+                    onGo = {
+                        val q = homeQuery.text.trim()
+                        if (q.isNotEmpty()) {
+                            focusManager.clearFocus()
+                            onNavigate(q)
+                        }
+                    }
+                ),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp)
             )
 
+            // Single Official Homepage Link: Shri Sarvam
             if (showQuickLinks) {
-                Spacer(Modifier.height(22.dp))
-                Text(stringResource(R.string.quick_links), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(10.dp))
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Spacer(Modifier.height(24.dp))
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        brush = if (grayscale) SolidColor(MaterialTheme.colorScheme.outline)
+                        else Brush.horizontalGradient(listOf(AgniEmber, AgniGold, AgniCrimson))
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 460.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { onNavigate(BuildConfig.OFFICIAL_PORTAL) }
                 ) {
-                    QuickLinkCard("Firefox Add-ons", "addons.mozilla.org") { onNavigate("https://addons.mozilla.org/en-US/firefox/extensions/") }
-                    QuickLinkCard(stringResource(R.string.themes_tab_label), "addons.mozilla.org") { onOpenThemes() }
-                    QuickLinkCard("DuckDuckGo", "duckduckgo.com") { onNavigate("https://duckduckgo.com/") }
-                    QuickLinkCard("Startpage", "startpage.com") { onNavigate("https://www.startpage.com/") }
-                    QuickLinkCard("Wikipedia", "wikipedia.org") { onNavigate("https://en.wikipedia.org/") }
-                    QuickLinkCard("Shri Portal", "shriradhakrishnasharnam") { onNavigate(BuildConfig.OFFICIAL_PORTAL) }
-                    QuickLinkCard(stringResource(R.string.extensions), ".xpi Manager") { onOpenExtensions() }
-                    QuickLinkCard(stringResource(R.string.devtools), "Console • DOM • Network") { onOpenDevTools() }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (grayscale) SolidColor(MaterialTheme.colorScheme.primaryContainer)
+                                    else Brush.linearGradient(listOf(AgniEmber, AgniCrimson))
+                                )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Public,
+                                contentDescription = null,
+                                tint = if (grayscale) MaterialTheme.colorScheme.onPrimaryContainer else AgniGoldLight,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Shri Sarvam",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "shriradhakrishnasharnam-informatics.github.io",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        AgniIcon(
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = "Open Shri Sarvam",
+                            grayscale = grayscale,
+                            fallbackTint = MaterialTheme.colorScheme.primary,
+                            size = 20.dp
+                        )
+                    }
                 }
             }
 
@@ -1193,7 +1517,6 @@ private fun ShriHomeDashboard(
         }
 
         // Custom Home Showcase Photo Slot BELOW "Source Code (GNU AGPLv3)"
-        // Default: clean & blank (discrete long-press target to upload photo offline)
         if (homePhotoBitmap != null) {
             val isEdge = homePhotoStyle == HomepagePhotoStyle.EDGE_TO_EDGE
             Spacer(Modifier.height(12.dp))
@@ -1217,27 +1540,12 @@ private fun ShriHomeDashboard(
                 }
             }
         } else {
-            // Blank, uncluttered default area with long-press shortcut to add a personal photo
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(140.dp)
                     .combinedClickable(onClick = {}, onLongClick = onPickHomePhoto)
             )
-        }
-    }
-}
-
-@Composable
-private fun QuickLinkCard(title: String, subtitle: String, onClick: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        modifier = Modifier.widthIn(min = 156.dp, max = 210.dp).clickable(onClick = onClick)
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(2.dp))
-            Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
