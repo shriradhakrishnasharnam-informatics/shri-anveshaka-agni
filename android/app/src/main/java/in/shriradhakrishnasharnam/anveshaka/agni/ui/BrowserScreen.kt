@@ -318,6 +318,8 @@ fun BrowserScreen(
     val pendingAudit by tabManager.extensionManager.pendingAudit.collectAsState()
     val isDevToolsOpen by tabManager.isDevToolsOpen.collectAsState()
     val dockMode by tabManager.devToolsDockMode.collectAsState()
+    val devToolsFrontendUrl by tabManager.devToolsFrontendUrl.collectAsState()
+    val devToolsReloadToken by tabManager.devToolsReloadToken.collectAsState()
     val readerArticle by tabManager.readerArticle.collectAsState()
     val zoomHudPercent by tabManager.zoomHudPercent.collectAsState()
     val systemVpn by tabManager.vpnManager.systemVpnActive.collectAsState()
