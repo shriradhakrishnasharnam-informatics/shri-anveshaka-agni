@@ -1098,14 +1098,28 @@ class TabManager(
                 session: GeckoSession,
                 perm: GeckoSession.PermissionDelegate.ContentPermission
             ): GeckoResult<Int> {
-                val result = GeckoResult<Int>()
+                // Handle media autoplay silently (Firefox default: allow muted, block unprompted audio)
+                when (perm.permission) {
+                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE ->
+                        return GeckoResult.fromValue(
+                            GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
+                        )
+                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE ->
+                        return GeckoResult.fromValue(
+                            GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
+                        )
+                }
+
+                // Only prompt the user for real interactive site permissions
                 val label = when (perm.permission) {
                     GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION -> "location"
                     GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION -> "notifications"
-                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
-                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE -> "autoplay"
-                    else -> "generic"
+                    else -> return GeckoResult.fromValue(
+                        GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
+                    )
                 }
+
+                val result = GeckoResult<Int>()
                 onSitePermissionPrompt(
                     SitePermissionPrompt(
                         uri = perm.uri,
