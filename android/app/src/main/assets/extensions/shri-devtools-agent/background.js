@@ -45,7 +45,8 @@
       sendToNative({
         type: "agent_ready",
         payload: {
-          version: "2.0.0",
+          version: "2.1.0",
+          hasCdpBridge: true,
           hasProxyApi: Boolean(browser.proxy && browser.proxy.onRequest),
           hasTabsSetZoom: Boolean(browser.tabs && typeof browser.tabs.setZoom === "function"),
           hasFilterResponseData: Boolean(browser.webRequest && typeof browser.webRequest.filterResponseData === "function")
@@ -85,7 +86,6 @@
     if (!host || !proxyConfig.siteRules) return "follow_global";
     const h = host.toLowerCase();
     if (proxyConfig.siteRules[h]) return proxyConfig.siteRules[h];
-    // Subdomain match
     const parts = h.split(".");
     for (let i = 1; i < parts.length - 1; i++) {
       const parent = parts.slice(i).join(".");
@@ -132,11 +132,7 @@
   if (browser.webRequest && browser.webRequest.onAuthRequired) {
     browser.webRequest.onAuthRequired.addListener(
       (details) => {
-        if (
-          details.isProxy &&
-          proxyConfig.enabled &&
-          proxyConfig.username
-        ) {
+        if (details.isProxy && proxyConfig.enabled && proxyConfig.username) {
           return {
             authCredentials: {
               username: proxyConfig.username,
@@ -288,7 +284,6 @@
         pendingRequests.set(details.requestId, entry);
         pushNetworkUpdate(entry.tabKey, entry);
 
-        // Attach response body capture safely if supported (skip binary/media)
         if (
           typeof browser.webRequest.filterResponseData === "function" &&
           ["main_frame", "sub_frame", "xmlhttprequest", "fetch", "script", "stylesheet"].includes(details.type)
@@ -487,6 +482,23 @@
     if (!message || typeof message !== "object") return;
     const { id, tabId, type, payload = {} } = message;
 
+    // Fast path: forward Chrome DevTools Frontend CDP JSON directly to active tab's chobitsu
+    if (type === "cdp_in") {
+      const rawMsg = typeof payload === "string" ? payload : String(payload.message || "");
+      const prefUrl = payload && typeof payload === "object" && payload.tabUrl ? payload.tabUrl : activeTabUrl;
+      if (!rawMsg) return;
+      const targetTab = await resolveTargetTab(prefUrl);
+      if (targetTab && targetTab.id != null) {
+        try {
+          await browser.tabs.sendMessage(targetTab.id, {
+            type: "agni_cdp_in",
+            payload: rawMsg
+          });
+        } catch (_) {}
+      }
+      return;
+    }
+
     if (type === "set_proxy_config") {
       proxyConfig = {
         enabled: Boolean(payload.enabled),
@@ -600,6 +612,7 @@
       let evalVal = "";
       let domCount = 0;
       let contentOk = false;
+      let cdpReady = false;
       if (targetTab) {
         try {
           const res = await browser.tabs.sendMessage(targetTab.id, {
@@ -612,6 +625,7 @@
             evalOk = Boolean(res.evalOk);
             evalVal = String(res.evalVal || "");
             domCount = Number(res.domCount || 0);
+            cdpReady = Boolean(res.cdpReady);
           }
         } catch (err) {
           evalVal = err && err.message ? err.message : "content unreachable";
@@ -624,6 +638,7 @@
         evalVal,
         networkCount: netCount,
         domCount,
+        cdpReady,
         hasProxyApi: Boolean(browser.proxy && browser.proxy.onRequest)
       });
       return;
@@ -653,9 +668,25 @@
     }
   }
 
-  // Forward content script events (console logs, picker selection, AMO theme installs)
+  // Forward content script events (CDP, console logs, picker selection, AMO theme installs)
   browser.runtime.onMessage.addListener((msg, sender) => {
     if (!msg || typeof msg !== "object") return undefined;
+    if (msg.type === "cdp_out") {
+      sendToNative({
+        type: "cdp_out",
+        tabId: sender && sender.tab ? String(sender.tab.id) : "",
+        payload: { message: String(msg.payload || "") }
+      });
+      return undefined;
+    }
+    if (msg.type === "cdp_ready") {
+      sendToNative({
+        type: "cdp_ready",
+        tabId: sender && sender.tab ? String(sender.tab.id) : "",
+        payload: msg.payload || {}
+      });
+      return undefined;
+    }
     if (msg.type === "install_amo_theme") {
       sendToNative({
         type: "install_amo_theme",
