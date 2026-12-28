@@ -10,7 +10,12 @@ package `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components
 
 import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
+import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -93,10 +98,6 @@ private val DtCrimson = Color(0xFF9E1B32)
 private val DtGold = Color(0xFFF2C45A)
 private val DtCream = Color(0xFFFFF6D5)
 
-/**
- * Full on-device Desktop DevTools (official Chrome DevTools Frontend + chobitsu CDP)
- * with 1-tap fallback to Native Lite inspector and Half / Side / Full dock pills.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DevToolsPanel(
@@ -143,7 +144,6 @@ fun DevToolsPanel(
         modifier = modifier.fillMaxSize()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Agni gold-ember top accent bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -151,7 +151,6 @@ fun DevToolsPanel(
                     .background(Brush.horizontalGradient(listOf(DtEmber, DtGold, DtCrimson)))
             )
 
-            // Unified Header Bar: Mode Toggle + Half / Side / Full + Reconnect + Close
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -206,6 +205,7 @@ fun DevToolsPanel(
                     frontendUrl = frontendUrl,
                     reloadToken = reloadToken,
                     isOnWebPage = isOnWebPage,
+                    onCopyText = onCopyText,
                     onSwitchToLite = { useDesktopFrontend = false },
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 )
@@ -301,6 +301,7 @@ private fun DesktopDevToolsFrontendView(
     frontendUrl: String?,
     reloadToken: Long,
     isOnWebPage: Boolean,
+    onCopyText: (String) -> Unit,
     onSwitchToLite: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -341,34 +342,99 @@ private fun DesktopDevToolsFrontendView(
         if (reloadToken > 0L) "$frontendUrl&_r=$reloadToken" else frontendUrl
     }
     var lastLoaded by remember { mutableStateOf("") }
+    var webViewError by remember(loadTarget) { mutableStateOf<String?>(null) }
 
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            WebView(ctx).apply {
-                setBackgroundColor(AndroidColor.parseColor("#202124"))
-                webViewClient = WebViewClient()
-                webChromeClient = WebChromeClient()
-                settings.apply {
-                    javaScriptEnabled = true
-                    domStorageEnabled = true
-                    databaseEnabled = true
-                    allowFileAccess = true
-                    useWideViewPort = true
-                    loadWithOverviewMode = true
-                    mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+    Column(modifier = modifier) {
+        val err = webViewError
+        if (!err.isNullOrBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF3E1818))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = err,
+                    color = Color(0xFFFFB4AB),
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { onCopyText(err) }) {
+                    Text("Copy", fontSize = 10.sp, color = DtGold)
                 }
-                lastLoaded = loadTarget
-                loadUrl(loadTarget)
-            }
-        },
-        update = { view ->
-            if (lastLoaded != loadTarget) {
-                lastLoaded = loadTarget
-                view.loadUrl(loadTarget)
+                TextButton(onClick = onSwitchToLite) {
+                    Text("Lite", fontSize = 10.sp, color = DtCream)
+                }
             }
         }
-    )
+
+        AndroidView(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    setBackgroundColor(AndroidColor.parseColor("#202124"))
+                    webViewClient = object : WebViewClient() {
+                        override fun onReceivedError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            error: WebResourceError?
+                        ) {
+                            if (request?.isForMainFrame == true) {
+                                webViewError = "Load error: ${error?.description ?: "unknown"}"
+                            }
+                        }
+
+                        override fun onReceivedHttpError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            errorResponse: WebResourceResponse?
+                        ) {
+                            val urlStr = request?.url?.path.orEmpty()
+                            val code = errorResponse?.statusCode ?: 0
+                            if (code >= 400 && (request?.isForMainFrame == true || urlStr.endsWith(".js"))) {
+                                webViewError = "HTTP $code on $urlStr"
+                            }
+                        }
+                    }
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onConsoleMessage(cm: ConsoleMessage?): Boolean {
+                            if (cm?.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                                val src = cm.sourceId().substringAfterLast('/')
+                                webViewError = "JS Error ($src:${cm.lineNumber()}): ${cm.message()}"
+                            }
+                            return super.onConsoleMessage(cm)
+                        }
+                    }
+                    settings.apply {
+                        javaScriptEnabled = true
+                        domStorageEnabled = true
+                        databaseEnabled = true
+                        allowFileAccess = true
+                        useWideViewPort = true
+                        loadWithOverviewMode = true
+                        cacheMode = WebSettings.LOAD_NO_CACHE
+                        mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                    }
+                    lastLoaded = loadTarget
+                    loadUrl(loadTarget)
+                }
+            },
+            update = { view ->
+                if (lastLoaded != loadTarget) {
+                    lastLoaded = loadTarget
+                    view.loadUrl(loadTarget)
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -397,17 +463,14 @@ private fun ConsoleTab(
     var expr by remember { mutableStateOf("") }
     var historyIdx by remember { mutableIntStateOf(-1) }
     var filterLevel by remember { mutableStateOf("all") }
-    var search by remember { mutableStateOf("") }
     var multiline by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
     val filtered = entries.filter { e ->
-        val matchLevel = filterLevel == "all" ||
+        filterLevel == "all" ||
             (filterLevel == "log" && (e.level == "log" || e.level == "info" || e.level == "result" || e.level == "input")) ||
             (filterLevel == "warn" && e.level == "warn") ||
             (filterLevel == "error" && e.level == "error")
-        val matchSearch = search.isBlank() || e.text.contains(search, ignoreCase = true)
-        matchLevel && matchSearch
     }
 
     LaunchedEffect(filtered.size) {
@@ -424,11 +487,7 @@ private fun ConsoleTab(
                 .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             listOf("all" to "All", "log" to "Log", "warn" to "Warn", "error" to "Error").forEach { (id, lbl) ->
-                FilterChip(
-                    selected = filterLevel == id,
-                    onClick = { filterLevel = id },
-                    label = { Text(lbl, fontSize = 11.sp) }
-                )
+                FilterChip(selected = filterLevel == id, onClick = { filterLevel = id }, label = { Text(lbl, fontSize = 11.sp) })
             }
             TextButton(onClick = { multiline = !multiline }) {
                 Text(if (multiline) "1-Line" else "Multi", fontSize = 11.sp, color = DtGold)
@@ -441,10 +500,7 @@ private fun ConsoleTab(
             }
         }
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)
-        ) {
+        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) {
             items(filtered, key = { it.id }) { e ->
                 val color = when (e.level) {
                     "error" -> Color(0xFFFF8A80)
@@ -453,24 +509,14 @@ private fun ConsoleTab(
                     "result" -> Color(0xFF80CBC4)
                     else -> Color(0xFFF6ECE6)
                 }
-                Text(
-                    e.text,
-                    color = color,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                )
+                Text(e.text, color = color, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp))
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
             }
         }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF1F1916))
-                .padding(horizontal = 6.dp, vertical = 6.dp)
+            modifier = Modifier.fillMaxWidth().background(Color(0xFF1F1916)).padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             TextButton(
                 onClick = {
@@ -500,21 +546,13 @@ private fun ConsoleTab(
                 keyboardOptions = KeyboardOptions(imeAction = if (multiline) ImeAction.Default else ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {
                     val toRun = expr
-                    if (toRun.isNotBlank()) {
-                        onEval(toRun)
-                        expr = ""
-                        historyIdx = -1
-                    }
+                    if (toRun.isNotBlank()) { onEval(toRun); expr = ""; historyIdx = -1 }
                 }),
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = {
                 val toRun = expr
-                if (toRun.isNotBlank()) {
-                    onEval(toRun)
-                    expr = ""
-                    historyIdx = -1
-                }
+                if (toRun.isNotBlank()) { onEval(toRun); expr = ""; historyIdx = -1 }
             }) {
                 Icon(Icons.AutoMirrored.Rounded.Send, "Run", tint = DtGold)
             }
@@ -573,11 +611,7 @@ private fun ElementsTab(
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(8.dp)
+                modifier = Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)
             ) {
                 val st = selectedStyle
                 if (st == null) {
@@ -590,35 +624,15 @@ private fun ElementsTab(
                         TextButton(onClick = { onCopyText(st.outerHtml) }) { Text("HTML", fontSize = 10.sp) }
                         TextButton(onClick = { onDeleteNode(st.nodeId) }) { Text("Delete", fontSize = 10.sp, color = Color(0xFFFF8A80)) }
                     }
-                    OutlinedTextField(
-                        value = styleEdit,
-                        onValueChange = { styleEdit = it },
-                        label = { Text("Inline style", fontSize = 11.sp) },
-                        singleLine = false,
-                        maxLines = 3,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    OutlinedTextField(value = styleEdit, onValueChange = { styleEdit = it }, label = { Text("Inline style", fontSize = 11.sp) }, singleLine = false, maxLines = 3, modifier = Modifier.fillMaxWidth())
                     Button(onClick = { onEditStyle(st.nodeId, styleEdit) }) { Text("Apply CSS", fontSize = 11.sp) }
-                    OutlinedTextField(
-                        value = textEdit,
-                        onValueChange = { textEdit = it },
-                        label = { Text("textContent", fontSize = 11.sp) },
-                        singleLine = false,
-                        maxLines = 2,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    OutlinedTextField(value = textEdit, onValueChange = { textEdit = it }, label = { Text("textContent", fontSize = 11.sp) }, singleLine = false, maxLines = 2, modifier = Modifier.fillMaxWidth())
                     OutlinedButton(onClick = { onEditText(st.nodeId, textEdit) }) { Text("Apply Text", fontSize = 11.sp) }
                     if (st.skippedCrossOrigin > 0) {
                         Text("Note: ${st.skippedCrossOrigin} cross-origin stylesheet(s) skipped (CORS).", fontSize = 10.sp, color = Color(0xFFFFB74D))
                     }
                     Text("Computed Styles:", fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-                    OutlinedTextField(
-                        value = compFilter,
-                        onValueChange = { compFilter = it },
-                        placeholder = { Text("Filter property…", fontSize = 11.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    OutlinedTextField(value = compFilter, onValueChange = { compFilter = it }, placeholder = { Text("Filter property…", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     st.computed
                         .filter { compFilter.isBlank() || it.first.contains(compFilter, true) || it.second.contains(compFilter, true) }
                         .take(60)
@@ -664,17 +678,10 @@ private fun DomNodeRow(
                 }
                 .padding(vertical = 2.dp)
         ) {
-            Text(
-                if (node.childCount > 0 && node.children.isEmpty()) "▸ " else if (node.children.isNotEmpty()) "▾ " else "  ",
-                color = DtGold,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace
-            )
+            Text(if (node.childCount > 0 && node.children.isEmpty()) "▸ " else if (node.children.isNotEmpty()) "▾ " else "  ", color = DtGold, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
             Text(label, color = color, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        node.children.forEach { child ->
-            DomNodeRow(child, depth + 1, onLoadChildren, onSelectNode)
-        }
+        node.children.forEach { child -> DomNodeRow(child, depth + 1, onLoadChildren, onSelectNode) }
     }
 }
 
@@ -694,19 +701,14 @@ private fun NetworkTab(
     var search by remember { mutableStateOf("") }
 
     val filtered = entries.filter { e ->
-        val okType = filterType == "all" || e.type == filterType
-        val okSearch = search.isBlank() || e.url.contains(search, true)
-        okType && okSearch
+        (filterType == "all" || e.type == filterType) && (search.isBlank() || e.url.contains(search, true))
     }.reversed()
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             listOf("all" to "All", "fetch/xhr" to "XHR", "doc" to "Doc", "js" to "JS", "css" to "CSS", "img" to "Img").forEach { (id, lbl) ->
                 FilterChip(selected = filterType == id, onClick = { filterType = id }, label = { Text(lbl, fontSize = 11.sp) })
@@ -719,23 +721,13 @@ private fun NetworkTab(
                 Icon(Icons.Rounded.Delete, "Clear", tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
             }
         }
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            placeholder = { Text("Filter URL…", fontSize = 11.sp) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-        )
+        OutlinedTextField(value = search, onValueChange = { search = it }, placeholder = { Text("Filter URL…", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
         Spacer(Modifier.height(4.dp))
 
         val sel = detail
         if (sel != null) {
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(10.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -775,10 +767,7 @@ private fun NetworkTab(
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectRequest(e.requestId) }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                        modifier = Modifier.fillMaxWidth().clickable { onSelectRequest(e.requestId) }.padding(horizontal = 8.dp, vertical = 6.dp)
                     ) {
                         Text(if (e.status > 0) "${e.status}" else "…", color = statusColor, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.width(38.dp))
                         Text(e.method, fontSize = 11.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(42.dp))
@@ -822,20 +811,11 @@ private fun SourcesTab(
             }
             val lines = remember(opened.second) { opened.second.lines() }
             LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .let { if (wrap) it else it.horizontalScroll(rememberScrollState()) }
-                    .padding(8.dp)
+                modifier = Modifier.weight(1f).fillMaxWidth().let { if (wrap) it else it.horizontalScroll(rememberScrollState()) }.padding(8.dp)
             ) {
                 items(lines.size) { idx ->
                     Row {
-                        Text(
-                            "${idx + 1}".padStart(4, ' ') + "  ",
-                            color = Color(0xFF8D6E63),
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
+                        Text("${idx + 1}".padStart(4, ' ') + "  ", color = Color(0xFF8D6E63), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                         Text(lines[idx], color = Color(0xFFF6ECE6), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                     }
                 }
@@ -854,10 +834,7 @@ private fun SourcesTab(
                 items(sources) { asset ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenSource(asset) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenSource(asset) }.padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Text(asset.kind.uppercase(), color = DtGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(42.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -900,23 +877,15 @@ private fun StorageTab(
                 OutlinedTextField(value = newKey, onValueChange = { newKey = it }, label = { Text("key", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f))
                 OutlinedTextField(value = newVal, onValueChange = { newVal = it }, label = { Text("value", fontSize = 11.sp) }, singleLine = true, modifier = Modifier.weight(1f))
                 Button(onClick = {
-                    if (newKey.isNotBlank()) {
-                        onSetStorage(scope, newKey.trim(), newVal)
-                        newKey = ""
-                        newVal = ""
-                    }
+                    if (newKey.isNotBlank()) { onSetStorage(scope, newKey.trim(), newVal); newKey = ""; newVal = "" }
                 }) { Text("Set", fontSize = 11.sp) }
             }
         }
 
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (scope) {
-                "local" -> items(storage.localStorage) { (k, v) ->
-                    StorageRow(k, v) { onDeleteStorage("local", k) }
-                }
-                "session" -> items(storage.sessionStorage) { (k, v) ->
-                    StorageRow(k, v) { onDeleteStorage("session", k) }
-                }
+                "local" -> items(storage.localStorage) { (k, v) -> StorageRow(k, v) { onDeleteStorage("local", k) } }
+                "session" -> items(storage.sessionStorage) { (k, v) -> StorageRow(k, v) { onDeleteStorage("session", k) } }
                 "cookies" -> items(storage.cookies) { c ->
                     Text("${c["name"]}=${c["value"]} (${c["domain"]})", fontSize = 11.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(vertical = 4.dp))
                     HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
