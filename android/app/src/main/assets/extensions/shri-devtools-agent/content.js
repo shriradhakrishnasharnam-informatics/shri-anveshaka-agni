@@ -35,6 +35,65 @@
     } catch (_) {}
   }
 
+  // ---------- Full Desktop Chrome DevTools (chobitsu) MAIN-World Bridge ----------
+  let cdpPageReady = false;
+  const cdpPendingToPage = [];
+
+  function forwardCdpToPage(rawPayload) {
+    if (!rawPayload) return;
+    if (!cdpPageReady) {
+      if (cdpPendingToPage.length < 200) cdpPendingToPage.push(rawPayload);
+      return;
+    }
+    window.postMessage({ __agniCdpIn: true, payload: rawPayload }, "*");
+  }
+
+  function injectExtensionScript(file, onload) {
+    const parent = document.head || document.documentElement;
+    if (!parent) {
+      document.addEventListener(
+        "DOMContentLoaded",
+        () => injectExtensionScript(file, onload),
+        { once: true }
+      );
+      return;
+    }
+    const s = document.createElement("script");
+    s.src = browser.runtime.getURL(file);
+    s.async = false;
+    s.onload = () => {
+      s.remove();
+      if (typeof onload === "function") onload();
+    };
+    s.onerror = () => s.remove();
+    parent.appendChild(s);
+  }
+
+  function installChobitsuCdpBridge() {
+    if (window !== window.top) return;
+    if (location.protocol !== "http:" && location.protocol !== "https:") return;
+
+    window.addEventListener("message", (event) => {
+      if (event.source !== window || !event.data || typeof event.data !== "object") return;
+      if (event.data.__agniCdpReady) {
+        cdpPageReady = true;
+        safeSendBg({ type: "cdp_ready", payload: { url: location.href } });
+        while (cdpPendingToPage.length > 0) {
+          window.postMessage({ __agniCdpIn: true, payload: cdpPendingToPage.shift() }, "*");
+        }
+      } else if (event.data.__agniCdpOut) {
+        safeSendBg({ type: "cdp_out", payload: event.data.payload });
+      }
+    });
+
+    // Inject chobitsu.js first, then page-bridge.js once chobitsu is loaded
+    injectExtensionScript("chobitsu.js", () => {
+      injectExtensionScript("page-bridge.js");
+    });
+  }
+
+  installChobitsuCdpBridge();
+
   function formatValue(val, depth = 0) {
     if (val === null) return "null";
     if (val === undefined) return "undefined";
@@ -196,7 +255,6 @@
     };
 
     try {
-      // Run directly in page window context when available (handles real page globals!)
       let result;
       try {
         const runner = new Function(
@@ -284,11 +342,11 @@
     overlayEl = document.createElement("div");
     overlayEl.id = "__agni_picker_overlay__";
     overlayEl.style.cssText =
-      "position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #FF8F00;" +
-      "background:rgba(216,67,21,0.22);box-sizing:border-box;display:none;";
+      "position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #F2C45A;" +
+      "background:rgba(217,83,30,0.22);box-sizing:border-box;display:none;";
     overlayLabelEl = document.createElement("div");
     overlayLabelEl.style.cssText =
-      "position:absolute;top:-24px;left:0;background:#1A120F;color:#FFD54F;" +
+      "position:absolute;top:-24px;left:0;background:#240A18;color:#FFF6D5;" +
       "font:600 11px/1.3 monospace;padding:2px 6px;border-radius:4px;white-space:nowrap;";
     overlayEl.appendChild(overlayLabelEl);
     root.appendChild(overlayEl);
@@ -484,7 +542,6 @@
       document.documentElement.style.zoom = String(clamped);
       let st = document.getElementById(ZOOM_STYLE_ID);
       if (clamped !== 1.0 && getComputedStyle(document.documentElement).zoom === "1") {
-        // Fallback for pages where CSS zoom isn't honored
         if (!st) {
           st = document.createElement("style");
           st.id = ZOOM_STYLE_ID;
@@ -598,7 +655,15 @@
 
   // ---------- Command Router ----------
   browser.runtime.onMessage.addListener((msg) => {
-    if (!msg || typeof msg !== "object" || msg.type !== "agni_content_cmd") return undefined;
+    if (!msg || typeof msg !== "object") return undefined;
+
+    // Fast path for Chrome DevTools Frontend CDP commands
+    if (msg.type === "agni_cdp_in") {
+      forwardCdpToPage(msg.payload);
+      return Promise.resolve({ ok: true });
+    }
+
+    if (msg.type !== "agni_content_cmd") return undefined;
     const { cmd, payload = {} } = msg;
     switch (cmd) {
       case "eval":
@@ -711,7 +776,8 @@
           ok: true,
           evalOk: res.ok && !res.isError && res.value === "4",
           evalVal: res.value,
-          domCount
+          domCount,
+          cdpReady: cdpPageReady
         });
       }
       default:
