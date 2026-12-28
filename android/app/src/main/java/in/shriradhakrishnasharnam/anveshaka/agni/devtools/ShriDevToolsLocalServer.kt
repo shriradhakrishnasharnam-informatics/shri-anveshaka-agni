@@ -18,6 +18,7 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
@@ -26,8 +27,10 @@ import java.util.concurrent.Executors
 
 /**
  * Zero-dependency in-process HTTP + RFC 6455 WebSocket server on 127.0.0.1.
- * Serves the bundled Chrome DevTools Frontend from APK assets and bridges
- * /cdp WebSocket frames to GeckoView's shri-devtools-agent (chobitsu).
+ * Serves chii_app.html (chobitsu-compatible Chrome DevTools Frontend) with:
+ * - Storage.length shim for Chromium 135+ / Android 16 System WebView
+ * - Automatic en-US.json locale fallback for non-US tablet locales
+ * - /cdp WebSocket bridge to GeckoView's shri-devtools-agent
  */
 class ShriDevToolsLocalServer(
     private val context: Context,
@@ -44,7 +47,7 @@ class ShriDevToolsLocalServer(
 
     fun start(): Int {
         if (running && port > 0) return port
-        val socket = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
+        val socket = ServerSocket(0, 128, InetAddress.getByName("127.0.0.1"))
         serverSocket = socket
         running = true
         executor.execute {
@@ -71,7 +74,7 @@ class ShriDevToolsLocalServer(
     fun buildFrontendUrl(): String {
         val p = start()
         val entry = detectEntryAsset()
-        return "http://127.0.0.1:$p/$entry?ws=127.0.0.1:$p/cdp&experiments=true"
+        return "http://127.0.0.1:$p/$entry?ws=127.0.0.1:$p/cdp"
     }
 
     fun sendCdpToFrontend(jsonPayload: String) {
@@ -83,12 +86,13 @@ class ShriDevToolsLocalServer(
     }
 
     private fun detectEntryAsset(): String {
+        // chii_app.html MUST be checked first: it is tailored for chobitsu CDP.
         val candidates = listOf(
-            "front_end/devtools_app.html",
             "front_end/chii_app.html",
+            "front_end/devtools_app.html",
             "front_end/inspector.html",
-            "devtools_app.html",
             "chii_app.html",
+            "devtools_app.html",
             "inspector.html",
             "index.html"
         )
@@ -98,7 +102,7 @@ class ShriDevToolsLocalServer(
             }.getOrDefault(false)
             if (exists) return rel
         }
-        return "front_end/devtools_app.html"
+        return "front_end/chii_app.html"
     }
 
     private fun handleConnection(socket: Socket) {
@@ -110,7 +114,10 @@ class ShriDevToolsLocalServer(
             val requestLine = readHttpLine(input) ?: return
             val parts = requestLine.split(" ")
             if (parts.size < 2) return
-            val rawPath = parts[1].substringBefore("?")
+            val method = parts[0].uppercase()
+            val rawPath = runCatching {
+                URLDecoder.decode(parts[1].substringBefore("?"), "UTF-8")
+            }.getOrDefault(parts[1].substringBefore("?"))
 
             val headers = mutableMapOf<String, String>()
             while (true) {
@@ -126,7 +133,7 @@ class ShriDevToolsLocalServer(
             if (headers["upgrade"]?.equals("websocket", ignoreCase = true) == true) {
                 handleWebSocket(socket, input, output, headers["sec-websocket-key"].orEmpty())
             } else {
-                serveAsset(rawPath, output)
+                serveAsset(rawPath, output, headOnly = (method == "HEAD"))
                 socket.close()
             }
         } catch (_: Exception) {
@@ -134,16 +141,30 @@ class ShriDevToolsLocalServer(
         }
     }
 
-    private fun serveAsset(rawPath: String, output: OutputStream) {
+    private fun serveAsset(rawPath: String, output: OutputStream, headOnly: Boolean) {
         val clean = rawPath.removePrefix("/").ifEmpty { detectEntryAsset() }
         if (clean.contains("..")) {
             writeHttpError(output, 403, "Forbidden")
             return
         }
+
+        if (clean == "__agni_shim.js") {
+            val bytes = AGNI_SHIM_JS.toByteArray(StandardCharsets.UTF_8)
+            writeHttpOk(output, "application/javascript; charset=utf-8", bytes, headOnly)
+            return
+        }
+
         val assetPath = "$assetRoot/$clean"
-        val bytes = runCatching {
+        var bytes = runCatching {
             context.assets.open(assetPath).use { it.readBytes() }
         }.getOrNull()
+
+        // Fallback any trimmed non-US locale JSON to en-US.json so DevTools never crashes on Indian/UK/Hindi locales.
+        if (bytes == null && clean.contains("/locales/") && clean.endsWith(".json")) {
+            bytes = runCatching {
+                context.assets.open("$assetRoot/front_end/core/i18n/locales/en-US.json").use { it.readBytes() }
+            }.getOrNull()
+        }
 
         if (bytes == null) {
             writeHttpError(output, 404, "Not Found: $assetPath")
@@ -151,6 +172,23 @@ class ShriDevToolsLocalServer(
         }
 
         val mime = guessMime(clean)
+        if (clean.endsWith(".html", ignoreCase = true) || clean.endsWith(".htm", ignoreCase = true)) {
+            val html = String(bytes, StandardCharsets.UTF_8)
+            val shimTag = """<script src="/__agni_shim.js"></script>"""
+            val headMatch = Regex("<head(?:\\s[^>]*)?>", RegexOption.IGNORE_CASE).find(html)
+            val patched = if (headMatch != null) {
+                val end = headMatch.range.last + 1
+                html.substring(0, end) + shimTag + html.substring(end)
+            } else {
+                shimTag + html
+            }
+            bytes = patched.toByteArray(StandardCharsets.UTF_8)
+        }
+
+        writeHttpOk(output, mime, bytes, headOnly)
+    }
+
+    private fun writeHttpOk(output: OutputStream, mime: String, bytes: ByteArray, headOnly: Boolean) {
         val header = buildString {
             append("HTTP/1.1 200 OK\r\n")
             append("Content-Type: $mime\r\n")
@@ -160,7 +198,7 @@ class ShriDevToolsLocalServer(
             append("Connection: close\r\n\r\n")
         }
         output.write(header.toByteArray(StandardCharsets.US_ASCII))
-        output.write(bytes)
+        if (!headOnly) output.write(bytes)
         output.flush()
     }
 
@@ -299,9 +337,92 @@ class ShriDevToolsLocalServer(
         "json", "map" -> "application/json; charset=utf-8"
         "svg" -> "image/svg+xml"
         "png" -> "image/png"
+        "webp" -> "image/webp"
+        "avif" -> "image/avif"
+        "gif" -> "image/gif"
         "woff2" -> "font/woff2"
         "woff" -> "font/woff"
         "wasm" -> "application/wasm"
         else -> "application/octet-stream"
+    }
+
+    companion object {
+        // Fixes chii#107 ("Cannot set property length of #<Storage> which has only a getter")
+        // on Chromium 135+ / Android 16 System WebView while persisting real preferences.
+        private const val AGNI_SHIM_JS = """
+(function () {
+  "use strict";
+  try {
+    var orig = null;
+    try { orig = window.localStorage; } catch (_) {}
+    var mem = Object.create(null);
+    if (orig) {
+      try {
+        for (var i = 0; i < orig.length; i++) {
+          var k = orig.key(i);
+          if (k != null && k !== "length") mem[k] = orig.getItem(k);
+        }
+      } catch (_) {}
+    }
+    var safeStorage = new Proxy(mem, {
+      get: function (target, prop) {
+        if (prop === "length") return Object.keys(target).length;
+        if (prop === "key") return function (idx) { return Object.keys(target)[idx] || null; };
+        if (prop === "getItem") return function (key) {
+          var s = String(key);
+          return Object.prototype.hasOwnProperty.call(target, s) ? String(target[s]) : null;
+        };
+        if (prop === "setItem") return function (key, val) {
+          var s = String(key), v = String(val);
+          if (s === "length") return;
+          target[s] = v;
+          if (orig) { try { orig.setItem(s, v); } catch (_) {} }
+        };
+        if (prop === "removeItem") return function (key) {
+          var s = String(key);
+          delete target[s];
+          if (orig) { try { orig.removeItem(s); } catch (_) {} }
+        };
+        if (prop === "clear") return function () {
+          Object.keys(target).forEach(function (k) { delete target[k]; });
+          if (orig) { try { orig.clear(); } catch (_) {} }
+        };
+        return Object.prototype.hasOwnProperty.call(target, prop) ? target[prop] : undefined;
+      },
+      set: function (target, prop, val) {
+        var s = String(prop);
+        if (s === "length" || s === "key" || s === "getItem" || s === "setItem" || s === "removeItem" || s === "clear") {
+          return true;
+        }
+        var v = String(val);
+        target[s] = v;
+        if (orig) { try { orig.setItem(s, v); } catch (_) {} }
+        return true;
+      },
+      deleteProperty: function (target, prop) {
+        var s = String(prop);
+        delete target[s];
+        if (orig) { try { orig.removeItem(s); } catch (_) {} }
+        return true;
+      },
+      ownKeys: function (target) {
+        return Object.keys(target);
+      },
+      getOwnPropertyDescriptor: function (target, prop) {
+        if (Object.prototype.hasOwnProperty.call(target, prop)) {
+          return { enumerable: true, configurable: true, value: target[prop] };
+        }
+        return undefined;
+      }
+    });
+    Object.defineProperty(window, "localStorage", {
+      value: safeStorage,
+      configurable: true
+    });
+  } catch (e) {
+    console.error("[AgniDevToolsShim] " + (e && e.message ? e.message : e));
+  }
+})();
+"""
     }
 }
