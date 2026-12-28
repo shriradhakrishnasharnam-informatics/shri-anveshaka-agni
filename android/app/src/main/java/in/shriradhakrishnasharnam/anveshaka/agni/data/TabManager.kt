@@ -168,7 +168,6 @@ class TabManager(
     }
 
     private fun handleAgentEvent(type: String, payload: JSONObject) {
-        // Fast path: keep CDP WebSocket writes off the Main thread
         if (type == "cdp_out") {
             val raw = payload.optString("message")
             val srv = devToolsServer
@@ -224,6 +223,12 @@ class TabManager(
         _tabs.value.firstOrNull { it.id == _activeTabId.value }
 
     fun getSession(tabId: String?): GeckoSession? = tabId?.let { sessions[it] }
+
+    private fun syncActiveTabToExtensions() {
+        if (::extensionManager.isInitialized) {
+            extensionManager.setActiveTabSession(sessions[_activeTabId.value], sessions.values)
+        }
+    }
 
     private fun buildSessionSettings(desktop: Boolean): GeckoSessionSettings {
         val b = GeckoSessionSettings.Builder()
@@ -312,6 +317,7 @@ class TabManager(
             _activeTabId.value = id
             _readerArticle.value = null
             CrashLogger.lastUrl = rewrittenUrl
+            syncActiveTabToExtensions()
         }
         if (rewrittenUrl != BrowserTabState.ABOUT_HOME) {
             applyUaPolicyForUrl(session, rewrittenUrl, desktop)
@@ -331,6 +337,7 @@ class TabManager(
         _activeTabId.value = tabId
         _readerArticle.value = null
         CrashLogger.lastUrl = target.url
+        syncActiveTabToExtensions()
         if (_isDevToolsOpen.value && target.url.startsWith("http")) {
             _devToolsReloadToken.value = System.currentTimeMillis()
         }
@@ -353,6 +360,7 @@ class TabManager(
             val nextIdx = (index - 1).coerceAtLeast(0).coerceAtMost(remaining.lastIndex)
             _activeTabId.value = remaining[nextIdx].id
             _readerArticle.value = null
+            syncActiveTabToExtensions()
         }
     }
 
@@ -366,6 +374,9 @@ class TabManager(
         runCatching { fresh.open(runtime) }
         if (::extensionManager.isInitialized) extensionManager.attachSessionDelegate(fresh)
         sessions[tabId] = fresh
+        if (tabId == _activeTabId.value) {
+            syncActiveTabToExtensions()
+        }
         updateTab(tabId) { it.copy(crashed = false, isLoading = tab.url != BrowserTabState.ABOUT_HOME, progress = 10) }
         if (tab.url != BrowserTabState.ABOUT_HOME) {
             applyUaPolicyForUrl(fresh, tab.url, tab.isDesktopMode)
@@ -449,6 +460,12 @@ class TabManager(
         if (::extensionManager.isInitialized) {
             runCatching { extensionManager.refreshList() }
                 .onFailure { onToast("Extensions unavailable: ${it.message}") }
+        }
+    }
+
+    fun openExtensionPopup(extensionId: String) {
+        if (::extensionManager.isInitialized) {
+            extensionManager.openExtensionAction(extensionId, getSession(_activeTabId.value))
         }
     }
 
@@ -869,6 +886,7 @@ class TabManager(
     fun nuclearSessionPurge(doneMessage: String) {
         _isDevToolsOpen.value = false
         _readerArticle.value = null
+        if (::extensionManager.isInitialized) extensionManager.dismissPopup()
         sessions.values.forEach { s ->
             if (::extensionManager.isInitialized) extensionManager.detachSessionDelegate(s)
             runCatching { s.close() }
@@ -897,6 +915,7 @@ class TabManager(
     fun shutdown() {
         runCatching { devToolsServer?.stop() }
         devToolsServer = null
+        if (::extensionManager.isInitialized) extensionManager.dismissPopup()
         sessions.values.forEach { s ->
             if (::extensionManager.isInitialized) extensionManager.detachSessionDelegate(s)
             runCatching { s.close() }
