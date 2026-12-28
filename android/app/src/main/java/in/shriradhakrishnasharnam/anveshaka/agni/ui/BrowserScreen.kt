@@ -688,14 +688,20 @@ fun BrowserScreen(
                         onCopyText = copyText,
                         onCycleDock = { tabManager.cycleDevToolsDockMode() },
                         onClose = { tabManager.closeDevTools() },
+                        frontendUrl = devToolsFrontendUrl,
+                        reloadToken = devToolsReloadToken,
+                        isOnWebPage = isWebArticleCandidate,
+                        dockMode = dockMode,
+                        onSetDockMode = { tabManager.setDevToolsDockMode(it) },
+                        onReloadDesktop = { tabManager.reloadDesktopDevTools() },
                         modifier = dtMod
                     )
                 }
 
                 if (isDevToolsOpen) {
-                    when {
-                        !isTablet || dockMode == DevToolsDockMode.FULL_SHEET -> devToolsPanelComposable(Modifier.fillMaxSize())
-                        dockMode == DevToolsDockMode.BOTTOM -> Column(modifier = Modifier.fillMaxSize()) {
+                    when (dockMode) {
+                        DevToolsDockMode.FULL_SHEET -> devToolsPanelComposable(Modifier.fillMaxSize())
+                        DevToolsDockMode.BOTTOM -> Column(modifier = Modifier.fillMaxSize()) {
                             activeContent(Modifier.weight(1f - devToolsSplitFraction).fillMaxWidth())
                             Box(
                                 modifier = Modifier
@@ -706,7 +712,7 @@ fun BrowserScreen(
                             )
                             devToolsPanelComposable(Modifier.weight(devToolsSplitFraction).fillMaxWidth())
                         }
-                        else -> Row(modifier = Modifier.fillMaxSize()) {
+                        DevToolsDockMode.SIDE -> Row(modifier = Modifier.fillMaxSize()) {
                             activeContent(Modifier.weight(1f - devToolsSplitFraction).fillMaxHeight())
                             Box(
                                 modifier = Modifier
