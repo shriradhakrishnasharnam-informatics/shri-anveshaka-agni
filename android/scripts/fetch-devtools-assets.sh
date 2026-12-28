@@ -4,19 +4,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Fetches prebuilt official Chrome DevTools Frontend (via chii) + chobitsu CDP agent
-# into android/app/src/main/assets/devtools/ and verifies the bundle stays strictly < 35 MB.
+# into android/app/src/main/assets/devtools/ and copies chobitsu.js into
+# shri-devtools-agent/ for MAIN-world page injection, keeping total size < 35 MB.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ANDROID_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TARGET_DIR="${ANDROID_DIR}/app/src/main/assets/devtools"
+EXT_AGENT_DIR="${ANDROID_DIR}/app/src/main/assets/extensions/shri-devtools-agent"
 WORK_DIR="${ANDROID_DIR}/.devtools-cache"
 MAX_MB=35
 
 mkdir -p "${WORK_DIR}"
 rm -rf "${TARGET_DIR}"
-mkdir -p "${TARGET_DIR}/front_end"
+mkdir -p "${TARGET_DIR}/front_end" "${EXT_AGENT_DIR}"
 
 echo "[fetch-devtools] Resolving latest npm tarballs (chii prebuilt DevTools + chobitsu)..."
 CHII_URL="$(npm view chii dist.tarball)"
@@ -43,12 +45,27 @@ fi
 
 cp -r "${SRC_FRONT_END}/." "${TARGET_DIR}/front_end/"
 
-# Copy chobitsu runtime bundle + upstream license notices into target dir
-if [[ -f "${WORK_DIR}/ch_extract/package/dist/chobitsu.js" ]]; then
-  cp "${WORK_DIR}/ch_extract/package/dist/chobitsu.js" "${TARGET_DIR}/chobitsu.js"
-elif [[ -f "${WORK_DIR}/ch_extract/package/chobitsu.js" ]]; then
-  cp "${WORK_DIR}/ch_extract/package/chobitsu.js" "${TARGET_DIR}/chobitsu.js"
+# Locate chobitsu runtime bundle across package layouts
+CHOBITSU_SRC=""
+for candidate in \
+  "${WORK_DIR}/ch_extract/package/dist/chobitsu.js" \
+  "${WORK_DIR}/ch_extract/package/chobitsu.js" \
+  "${WORK_DIR}/dt_extract/package/public/chobitsu.js"; do
+  if [[ -f "${candidate}" ]]; then
+    CHOBITSU_SRC="${candidate}"
+    break
+  fi
+done
+
+if [[ -z "${CHOBITSU_SRC}" ]]; then
+  echo "[fetch-devtools] ERROR: Could not locate chobitsu.js in extracted tarballs!" >&2
+  exit 1
 fi
+
+cp "${CHOBITSU_SRC}" "${TARGET_DIR}/chobitsu.js"
+cp "${CHOBITSU_SRC}" "${EXT_AGENT_DIR}/chobitsu.js"
+echo "[fetch-devtools] Installed chobitsu.js into devtools/ and shri-devtools-agent/"
+
 if [[ -f "${WORK_DIR}/ch_extract/package/LICENSE" ]]; then
   cp "${WORK_DIR}/ch_extract/package/LICENSE" "${TARGET_DIR}/THIRD_PARTY_CHOBITSU_LICENSE"
 fi
