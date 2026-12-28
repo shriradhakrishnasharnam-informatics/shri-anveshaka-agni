@@ -8,6 +8,12 @@
 
 package `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components
 
+import android.annotation.SuppressLint
+import android.graphics.Color as AndroidColor
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -15,7 +21,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,23 +38,23 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.VerticalSplit
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -68,20 +73,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import `in`.shriradhakrishnasharnam.anveshaka.agni.data.DevToolsDockMode
 import `in`.shriradhakrishnasharnam.anveshaka.agni.devtools.DevToolsState
 import `in`.shriradhakrishnasharnam.anveshaka.agni.devtools.DomNodeSnapshot
 import `in`.shriradhakrishnasharnam.anveshaka.agni.devtools.SourceAsset
 
+private val DtEmber = Color(0xFFD9531E)
+private val DtCrimson = Color(0xFF9E1B32)
+private val DtGold = Color(0xFFF2C45A)
+private val DtCream = Color(0xFFFFF6D5)
+
 /**
- * Real, tablet-first native Material 3 DevTools suite powered by the
- * built-in privileged GeckoView WebExtension (`agni_devtools`).
+ * Full on-device Desktop DevTools (official Chrome DevTools Frontend + chobitsu CDP)
+ * with 1-tap fallback to Native Lite inspector and Half / Side / Full dock pills.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -108,8 +122,15 @@ fun DevToolsPanel(
     onCopyText: (String) -> Unit,
     onCycleDock: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    frontendUrl: String? = null,
+    reloadToken: Long = 0L,
+    isOnWebPage: Boolean = true,
+    dockMode: DevToolsDockMode = DevToolsDockMode.BOTTOM,
+    onSetDockMode: (DevToolsDockMode) -> Unit = { onCycleDock() },
+    onReloadDesktop: () -> Unit = {}
 ) {
+    var useDesktopFrontend by remember { mutableStateOf(true) }
     var tabIdx by remember { mutableIntStateOf(0) }
     val tabs = listOf("Console", "Elements", "Network", "Sources", "Storage")
     val bridgeConnected by state.bridgeConnected.collectAsState()
@@ -122,102 +143,135 @@ fun DevToolsPanel(
         modifier = modifier.fillMaxSize()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Header bar
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            // Agni gold-ember top accent bar
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF1F1916))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .height(2.dp)
+                    .background(Brush.horizontalGradient(listOf(DtEmber, DtGold, DtCrimson)))
+            )
+
+            // Unified Header Bar: Mode Toggle + Half / Side / Full + Reconnect + Close
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF211216))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (bridgeConnected) "● Agni DevTools" else "○ Connecting…",
-                        color = if (bridgeConnected) Color(0xFF81C784) else Color(0xFFFFB74D),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 6.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(onClick = {
-                        showSelfTest = true
-                        onRunSelfTest()
-                    }) {
-                        Text("Self-Test", fontSize = 11.sp, color = Color(0xFFFFD54F))
+                Icon(
+                    imageVector = Icons.Rounded.Terminal,
+                    contentDescription = null,
+                    tint = if (bridgeConnected) Color(0xFF81C784) else DtGold,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = if (bridgeConnected) "Agni DevTools" else "Starting…",
+                    color = DtCream,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.width(8.dp))
+
+                DockPill("Desktop", useDesktopFrontend) { useDesktopFrontend = true }
+                Spacer(Modifier.width(4.dp))
+                DockPill("Lite", !useDesktopFrontend) { useDesktopFrontend = false }
+                Spacer(Modifier.width(10.dp))
+
+                DockPill("Half", dockMode == DevToolsDockMode.BOTTOM) { onSetDockMode(DevToolsDockMode.BOTTOM) }
+                Spacer(Modifier.width(4.dp))
+                DockPill("Side", dockMode == DevToolsDockMode.SIDE) { onSetDockMode(DevToolsDockMode.SIDE) }
+                Spacer(Modifier.width(4.dp))
+                DockPill("Full", dockMode == DevToolsDockMode.FULL_SHEET) { onSetDockMode(DevToolsDockMode.FULL_SHEET) }
+                Spacer(Modifier.width(6.dp))
+
+                if (!useDesktopFrontend) {
+                    TextButton(onClick = { showSelfTest = true; onRunSelfTest() }) {
+                        Text("Test", fontSize = 11.sp, color = DtGold)
+                    }
+                } else {
+                    IconButton(onClick = onReloadDesktop, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Rounded.Refresh, "Reconnect DevTools", tint = DtGold, modifier = Modifier.size(17.dp))
                     }
                 }
-                Row {
-                    IconButton(onClick = onCycleDock, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Outlined.VerticalSplit, "Dock mode", tint = Color(0xFFF6ECE6), modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Outlined.Close, "Close DevTools", tint = Color(0xFFF6ECE6), modifier = Modifier.size(18.dp))
-                    }
+                IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Rounded.Close, "Close DevTools", tint = DtCream, modifier = Modifier.size(18.dp))
                 }
             }
 
-            if (showSelfTest) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF261F1B)),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    val res = selfTest
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth().padding(10.dp)
+            if (useDesktopFrontend) {
+                DesktopDevToolsFrontendView(
+                    frontendUrl = frontendUrl,
+                    reloadToken = reloadToken,
+                    isOnWebPage = isOnWebPage,
+                    onSwitchToLite = { useDesktopFrontend = false },
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
+            } else {
+                if (showSelfTest) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF261F1B)),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        if (res == null) {
-                            Text("Running diagnostic self-test…", fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-                        } else {
-                            Column(modifier = Modifier.weight(1f)) {
-                                DiagRow("Background Port", res.bgOk)
-                                DiagRow("Content Port", res.contentOk)
-                                DiagRow("JS eval('2+2') === 4 (got ${res.evalVal})", res.evalOk)
-                                Text(
-                                    "Network: ${res.networkCount} req • DOM: ${res.domCount} nodes • proxy API: ${res.hasProxyApi}",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFFD7C6BC),
-                                    fontFamily = FontFamily.Monospace
-                                )
+                        val res = selfTest
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth().padding(10.dp)
+                        ) {
+                            if (res == null) {
+                                Text("Running diagnostic self-test…", fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                            } else {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    DiagRow("Background Port", res.bgOk)
+                                    DiagRow("Content Port", res.contentOk)
+                                    DiagRow("JS eval('2+2') === 4 (got ${res.evalVal})", res.evalOk)
+                                    Text(
+                                        "Network: ${res.networkCount} req • DOM: ${res.domCount} nodes • proxy API: ${res.hasProxyApi}",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFFD7C6BC),
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
                             }
-                        }
-                        IconButton(onClick = { showSelfTest = false }, modifier = Modifier.size(26.dp)) {
-                            Icon(Icons.Outlined.Close, null, tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
+                            IconButton(onClick = { showSelfTest = false }, modifier = Modifier.size(26.dp)) {
+                                Icon(Icons.Rounded.Close, null, tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }
-            }
 
-            TabRow(
-                selectedTabIndex = tabIdx,
-                containerColor = Color(0xFF1B1513),
-                contentColor = Color(0xFFFFD54F)
-            ) {
-                tabs.forEachIndexed { idx, label ->
-                    Tab(
-                        selected = tabIdx == idx,
-                        onClick = {
-                            tabIdx = idx
-                            when (idx) {
-                                1 -> onRefreshDom()
-                                3 -> onRefreshSources()
-                                4 -> onRefreshStorage()
-                            }
-                        },
-                        text = { Text(label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
+                TabRow(
+                    selectedTabIndex = tabIdx,
+                    containerColor = Color(0xFF1B1513),
+                    contentColor = DtGold
+                ) {
+                    tabs.forEachIndexed { idx, label ->
+                        Tab(
+                            selected = tabIdx == idx,
+                            onClick = {
+                                tabIdx = idx
+                                when (idx) {
+                                    1 -> onRefreshDom()
+                                    3 -> onRefreshSources()
+                                    4 -> onRefreshStorage()
+                                }
+                            },
+                            text = { Text(label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        )
+                    }
                 }
-            }
 
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                when (tabIdx) {
-                    0 -> ConsoleTab(state, onEval, onClearConsole, onCopyText)
-                    1 -> ElementsTab(state, onRefreshDom, onLoadDomChildren, onSelectDomNode, onTogglePicker, onEditDomStyle, onEditDomText, onDeleteDomNode, onCopyText)
-                    2 -> NetworkTab(state, onSelectNetwork, onClearNetwork, onNetworkOptions, onCopyText)
-                    3 -> SourcesTab(state, onRefreshSources, onOpenSource, onCopyText)
-                    4 -> StorageTab(state, onRefreshStorage, onSetStorage, onDeleteStorage)
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    when (tabIdx) {
+                        0 -> ConsoleTab(state, onEval, onClearConsole, onCopyText)
+                        1 -> ElementsTab(state, onRefreshDom, onLoadDomChildren, onSelectDomNode, onTogglePicker, onEditDomStyle, onEditDomText, onDeleteDomNode, onCopyText)
+                        2 -> NetworkTab(state, onSelectNetwork, onClearNetwork, onNetworkOptions, onCopyText)
+                        3 -> SourcesTab(state, onRefreshSources, onOpenSource, onCopyText)
+                        4 -> StorageTab(state, onRefreshStorage, onSetStorage, onDeleteStorage)
+                    }
                 }
             }
         }
@@ -225,10 +279,103 @@ fun DevToolsPanel(
 }
 
 @Composable
+private fun DockPill(label: String, active: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (active) DtEmber else Color(0xFF391C26)
+    ) {
+        Text(
+            text = label,
+            color = if (active) Color.White else DtCream,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun DesktopDevToolsFrontendView(
+    frontendUrl: String?,
+    reloadToken: Long,
+    isOnWebPage: Boolean,
+    onSwitchToLite: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (!isOnWebPage) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = modifier.padding(24.dp)
+        ) {
+            Icon(Icons.Rounded.Terminal, null, tint = DtGold, modifier = Modifier.size(36.dp))
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Open any website (https://...) to inspect live DOM, Console, Network & Storage.",
+                color = DtCream,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onSwitchToLite) {
+                Text("Open Native Lite Inspector", fontSize = 12.sp, color = DtGold)
+            }
+        }
+        return
+    }
+
+    if (frontendUrl.isNullOrBlank()) {
+        Box(contentAlignment = Alignment.Center, modifier = modifier) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = DtGold, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.height(8.dp))
+                Text("Starting Desktop DevTools server…", color = DtCream, fontSize = 12.sp)
+            }
+        }
+        return
+    }
+
+    val loadTarget = remember(frontendUrl, reloadToken) {
+        if (reloadToken > 0L) "$frontendUrl&_r=$reloadToken" else frontendUrl
+    }
+    var lastLoaded by remember { mutableStateOf("") }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            WebView(ctx).apply {
+                setBackgroundColor(AndroidColor.parseColor("#202124"))
+                webViewClient = WebViewClient()
+                webChromeClient = WebChromeClient()
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    databaseEnabled = true
+                    allowFileAccess = true
+                    useWideViewPort = true
+                    loadWithOverviewMode = true
+                    mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                }
+                lastLoaded = loadTarget
+                loadUrl(loadTarget)
+            }
+        },
+        update = { view ->
+            if (lastLoaded != loadTarget) {
+                lastLoaded = loadTarget
+                view.loadUrl(loadTarget)
+            }
+        }
+    )
+}
+
+@Composable
 private fun DiagRow(label: String, ok: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(
-            if (ok) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
+            if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
             null,
             tint = if (ok) Color(0xFF81C784) else Color(0xFFFF8A80),
             modifier = Modifier.size(14.dp)
@@ -284,13 +431,13 @@ private fun ConsoleTab(
                 )
             }
             TextButton(onClick = { multiline = !multiline }) {
-                Text(if (multiline) "1-Line" else "Multi", fontSize = 11.sp, color = Color(0xFFFFD54F))
+                Text(if (multiline) "1-Line" else "Multi", fontSize = 11.sp, color = DtGold)
             }
             IconButton(onClick = { onCopyText(filtered.joinToString("\n") { "[${it.level}] ${it.text}" }) }, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Outlined.ContentCopy, "Copy all", tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.ContentCopy, "Copy all", tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
             }
             IconButton(onClick = onClear, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Outlined.Delete, "Clear", tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Delete, "Clear", tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
             }
         }
 
@@ -301,7 +448,7 @@ private fun ConsoleTab(
             items(filtered, key = { it.id }) { e ->
                 val color = when (e.level) {
                     "error" -> Color(0xFFFF8A80)
-                    "warn" -> Color(0xFFFFD54F)
+                    "warn" -> DtGold
                     "input" -> Color(0xFFFFAB70)
                     "result" -> Color(0xFF80CBC4)
                     else -> Color(0xFFF6ECE6)
@@ -318,7 +465,6 @@ private fun ConsoleTab(
             }
         }
 
-        // REPL input bar
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -334,7 +480,7 @@ private fun ConsoleTab(
                     }
                 },
                 modifier = Modifier.width(34.dp)
-            ) { Text("↑", color = Color(0xFFFFD54F)) }
+            ) { Text("↑", color = DtGold) }
             TextButton(
                 onClick = {
                     if (history.isNotEmpty() && historyIdx >= 0) {
@@ -343,7 +489,7 @@ private fun ConsoleTab(
                     }
                 },
                 modifier = Modifier.width(34.dp)
-            ) { Text("↓", color = Color(0xFFFFD54F)) }
+            ) { Text("↓", color = DtGold) }
 
             OutlinedTextField(
                 value = expr,
@@ -370,7 +516,7 @@ private fun ConsoleTab(
                     historyIdx = -1
                 }
             }) {
-                Icon(Icons.AutoMirrored.Outlined.Send, "Run", tint = Color(0xFFFFAB70))
+                Icon(Icons.AutoMirrored.Rounded.Send, "Run", tint = DtGold)
             }
         }
     }
@@ -402,19 +548,18 @@ private fun ElementsTab(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
             OutlinedButton(onClick = onTogglePicker) {
-                Icon(Icons.Outlined.MyLocation, null, tint = if (pickerActive) Color(0xFFFF8F00) else Color(0xFFF6ECE6), modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.MyLocation, null, tint = if (pickerActive) DtEmber else Color(0xFFF6ECE6), modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(if (pickerActive) "Picking…" else "Inspect", fontSize = 11.sp)
             }
             OutlinedButton(onClick = onRefresh) {
-                Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Refresh", fontSize = 11.sp)
             }
         }
 
         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            // Left: DOM tree
             LazyColumn(modifier = Modifier.weight(1.1f).fillMaxSize().padding(horizontal = 6.dp)) {
                 val r = root
                 if (r == null) {
@@ -426,7 +571,6 @@ private fun ElementsTab(
 
             Box(modifier = Modifier.width(1.dp).fillMaxSize().background(Color.White.copy(alpha = 0.1f)))
 
-            // Right: Styles & Computed inspector
             Column(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
@@ -439,7 +583,7 @@ private fun ElementsTab(
                 if (st == null) {
                     Text("Tap a DOM node or use Inspect picker.", fontSize = 12.sp, color = Color(0xFFD7C6BC))
                 } else {
-                    Text("<${st.tag}>  ${st.selector}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFFFD54F), fontFamily = FontFamily.Monospace)
+                    Text("<${st.tag}>  ${st.selector}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = DtGold, fontFamily = FontFamily.Monospace)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                         TextButton(onClick = { onCopyText(st.selector) }) { Text("Copy Selector", fontSize = 10.sp) }
                         TextButton(onClick = { onCopyText(st.xpath) }) { Text("XPath", fontSize = 10.sp) }
@@ -522,7 +666,7 @@ private fun DomNodeRow(
         ) {
             Text(
                 if (node.childCount > 0 && node.children.isEmpty()) "▸ " else if (node.children.isNotEmpty()) "▾ " else "  ",
-                color = Color(0xFFFFD54F),
+                color = DtGold,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace
             )
@@ -572,7 +716,7 @@ private fun NetworkTab(
             Text("No Cache", fontSize = 11.sp)
             Switch(checked = disableCache, onCheckedChange = { onOptions(preserve, it) })
             IconButton(onClick = onClear, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Outlined.Delete, "Clear", tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Delete, "Clear", tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
             }
         }
         OutlinedTextField(
@@ -595,7 +739,7 @@ private fun NetworkTab(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Text("${sel.method} ${sel.status} • ${sel.durationMs}ms", fontWeight = FontWeight.Bold, color = Color(0xFFFFD54F))
+                    Text("${sel.method} ${sel.status} • ${sel.durationMs}ms", fontWeight = FontWeight.Bold, color = DtGold)
                     TextButton(onClick = { state.dismissNetworkDetail() }) { Text("Back") }
                 }
                 Text(sel.url, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
@@ -625,7 +769,7 @@ private fun NetworkTab(
                 items(filtered, key = { it.requestId }) { e ->
                     val statusColor = when {
                         e.error.isNotBlank() || e.status >= 400 -> Color(0xFFFF8A80)
-                        e.status in 300..399 -> Color(0xFFFFD54F)
+                        e.status in 300..399 -> DtGold
                         e.status in 200..299 -> Color(0xFF81C784)
                         else -> Color(0xFFD7C6BC)
                     }
@@ -672,7 +816,7 @@ private fun SourcesTab(
                 Text(opened.first.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 TextButton(onClick = { wrap = !wrap }) { Text(if (wrap) "No Wrap" else "Wrap", fontSize = 11.sp) }
                 IconButton(onClick = { onCopyText(opened.second) }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Outlined.ContentCopy, "Copy", tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.ContentCopy, "Copy", tint = Color(0xFFD7C6BC), modifier = Modifier.size(16.dp))
                 }
                 TextButton(onClick = { state.clearActiveSource() }) { Text("Back", fontSize = 11.sp) }
             }
@@ -701,7 +845,7 @@ private fun SourcesTab(
         Column(modifier = Modifier.fillMaxSize()) {
             Row(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                 OutlinedButton(onClick = onRefresh) {
-                    Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Refresh Sources", fontSize = 11.sp)
                 }
@@ -715,7 +859,7 @@ private fun SourcesTab(
                             .clickable { onOpenSource(asset) }
                             .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
-                        Text(asset.kind.uppercase(), color = Color(0xFFFFD54F), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(42.dp))
+                        Text(asset.kind.uppercase(), color = DtGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(42.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(asset.title, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(asset.origin, fontSize = 10.sp, color = Color(0xFFD7C6BC), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -747,7 +891,7 @@ private fun StorageTab(
             FilterChip(selected = scope == "cookies", onClick = { scope = "cookies" }, label = { Text("Cookies (${storage.cookies.size})", fontSize = 11.sp) })
             FilterChip(selected = scope == "idb", onClick = { scope = "idb" }, label = { Text("IDB/Caches", fontSize = 11.sp) })
             IconButton(onClick = onRefresh, modifier = Modifier.size(30.dp)) {
-                Icon(Icons.Outlined.Refresh, null, tint = Color(0xFFFFD54F), modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Refresh, null, tint = DtGold, modifier = Modifier.size(16.dp))
             }
         }
 
@@ -794,7 +938,7 @@ private fun StorageRow(key: String, value: String, onDelete: () -> Unit) {
             Text(value.take(200), color = Color(0xFFF6ECE6), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
         IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-            Icon(Icons.Outlined.Delete, "Delete", tint = Color(0xFFFF8A80), modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.Delete, "Delete", tint = Color(0xFFFF8A80), modifier = Modifier.size(16.dp))
         }
     }
     HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
