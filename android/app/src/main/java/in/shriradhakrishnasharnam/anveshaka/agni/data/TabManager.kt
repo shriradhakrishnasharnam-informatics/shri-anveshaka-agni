@@ -18,6 +18,7 @@ import android.webkit.URLUtil
 import `in`.shriradhakrishnasharnam.anveshaka.agni.BuildConfig
 import `in`.shriradhakrishnasharnam.anveshaka.agni.crash.CrashLogger
 import `in`.shriradhakrishnasharnam.anveshaka.agni.devtools.DevToolsState
+import `in`.shriradhakrishnasharnam.anveshaka.agni.devtools.ShriDevToolsLocalServer
 import `in`.shriradhakrishnasharnam.anveshaka.agni.devtools.SourceAsset
 import `in`.shriradhakrishnasharnam.anveshaka.agni.extensions.ExtensionManager
 import `in`.shriradhakrishnasharnam.anveshaka.agni.media.MediaSaver
@@ -75,11 +76,20 @@ class TabManager(
     private val _devToolsDockMode = MutableStateFlow(DevToolsDockMode.BOTTOM)
     val devToolsDockMode: StateFlow<DevToolsDockMode> = _devToolsDockMode.asStateFlow()
 
+    private val _devToolsFrontendUrl = MutableStateFlow<String?>(null)
+    val devToolsFrontendUrl: StateFlow<String?> = _devToolsFrontendUrl.asStateFlow()
+
+    private val _devToolsReloadToken = MutableStateFlow(0L)
+    val devToolsReloadToken: StateFlow<Long> = _devToolsReloadToken.asStateFlow()
+
     private val _readerArticle = MutableStateFlow<ReaderArticle?>(null)
     val readerArticle: StateFlow<ReaderArticle?> = _readerArticle.asStateFlow()
 
     private val _zoomHudPercent = MutableStateFlow<Int?>(null)
     val zoomHudPercent: StateFlow<Int?> = _zoomHudPercent.asStateFlow()
+
+    @Volatile
+    private var devToolsServer: ShriDevToolsLocalServer? = null
 
     @Volatile
     private var initialized = false
@@ -128,12 +138,57 @@ class TabManager(
         }
     }
 
+    private fun ensureDevToolsServerStarted() {
+        ioScope.launch {
+            val server = devToolsServer ?: ShriDevToolsLocalServer(
+                context = context,
+                assetRoot = "devtools",
+                onCdpFromFrontend = { rawJson ->
+                    val tabUrl = getActiveTab()?.url.orEmpty()
+                    if (::extensionManager.isInitialized && tabUrl.startsWith("http")) {
+                        mainScope.launch {
+                            extensionManager.sendCommand(
+                                "cdp_in",
+                                JSONObject()
+                                    .put("message", rawJson)
+                                    .put("tabUrl", tabUrl)
+                            )
+                        }
+                    }
+                }
+            ).also { devToolsServer = it }
+
+            runCatching {
+                val url = server.buildFrontendUrl()
+                _devToolsFrontendUrl.value = url
+            }.onFailure { err ->
+                CrashLogger.recordNonFatal(context, "TabManager.devToolsServer", err)
+            }
+        }
+    }
+
     private fun handleAgentEvent(type: String, payload: JSONObject) {
+        // Fast path: keep CDP WebSocket writes off the Main thread
+        if (type == "cdp_out") {
+            val raw = payload.optString("message")
+            val srv = devToolsServer
+            if (raw.isNotBlank() && srv != null) {
+                ioScope.launch { srv.sendCdpToFrontend(raw) }
+            }
+            return
+        }
+
         mainScope.launch {
             when (type) {
                 "agent_ready" -> {
                     devToolsState.setBridgeConnected(true)
                     pushProxyConfigToExtension()
+                }
+                "cdp_ready" -> {
+                    devToolsState.setBridgeConnected(true)
+                    if (_isDevToolsOpen.value) {
+                        _devToolsReloadToken.value = System.currentTimeMillis()
+                    }
                 }
                 "console_event" -> {
                     devToolsState.addConsoleEntry(
@@ -276,6 +331,9 @@ class TabManager(
         _activeTabId.value = tabId
         _readerArticle.value = null
         CrashLogger.lastUrl = target.url
+        if (_isDevToolsOpen.value && target.url.startsWith("http")) {
+            _devToolsReloadToken.value = System.currentTimeMillis()
+        }
     }
 
     fun closeTab(tabId: String) {
@@ -497,13 +555,15 @@ class TabManager(
         }
     }
 
-    // ---------- Native DevTools Suite Actions ----------
+    // ---------- On-Device Desktop DevTools + Native Lite Actions ----------
     fun openDevTools() {
         if (safeModeEnabled) {
             onToast("DevTools is disabled in Safe Mode")
             return
         }
+        ensureDevToolsServerStarted()
         _isDevToolsOpen.value = true
+        _devToolsReloadToken.value = System.currentTimeMillis()
         refreshDevToolsAll()
     }
 
@@ -515,12 +575,21 @@ class TabManager(
         devToolsState.setPickerActive(false)
     }
 
+    fun setDevToolsDockMode(mode: DevToolsDockMode) {
+        _devToolsDockMode.value = mode
+    }
+
     fun cycleDevToolsDockMode() {
         _devToolsDockMode.value = when (_devToolsDockMode.value) {
             DevToolsDockMode.BOTTOM -> DevToolsDockMode.SIDE
             DevToolsDockMode.SIDE -> DevToolsDockMode.FULL_SHEET
             DevToolsDockMode.FULL_SHEET -> DevToolsDockMode.BOTTOM
         }
+    }
+
+    fun reloadDesktopDevTools() {
+        ensureDevToolsServerStarted()
+        _devToolsReloadToken.value = System.currentTimeMillis()
     }
 
     fun refreshDevToolsAll() {
@@ -540,7 +609,6 @@ class TabManager(
     fun evalConsoleExpression(expr: String) {
         val trimmed = expr.trim()
         if (trimmed.isBlank()) return
-        // Immediately echo input & store history so user input NEVER vanishes!
         devToolsState.addConsoleEntry("input", "> $trimmed")
         devToolsState.recordCommandHistory(trimmed)
         val tab = getActiveTab()
@@ -827,6 +895,8 @@ class TabManager(
     }
 
     fun shutdown() {
+        runCatching { devToolsServer?.stop() }
+        devToolsServer = null
         sessions.values.forEach { s ->
             if (::extensionManager.isInitialized) extensionManager.detachSessionDelegate(s)
             runCatching { s.close() }
