@@ -149,6 +149,7 @@ import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.GeckoViewContai
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.HistorySheet
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.OverflowMenuSheet
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.ReaderModeView
+import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.SafeModalSheet
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.SessionPurgeDialog
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.SettingsScreen
 import `in`.shriradhakrishnasharnam.anveshaka.agni.ui.components.SitePermissionDialog
@@ -316,6 +317,7 @@ fun BrowserScreen(
     val extensions by tabManager.extensionManager.extensions.collectAsState()
     val extStatus by tabManager.extensionManager.statusMessage.collectAsState()
     val pendingAudit by tabManager.extensionManager.pendingAudit.collectAsState()
+    val activeExtensionPopup by tabManager.extensionManager.activePopup.collectAsState()
     val isDevToolsOpen by tabManager.isDevToolsOpen.collectAsState()
     val dockMode by tabManager.devToolsDockMode.collectAsState()
     val devToolsFrontendUrl by tabManager.devToolsFrontendUrl.collectAsState()
@@ -897,7 +899,7 @@ fun BrowserScreen(
             onToggleEnabled = { id, en -> tabManager.extensionManager.setEnabled(id, en) },
             onOpenPopup = { id ->
                 showExtensions = false
-                tabManager.createTab(tabManager.extensionManager.getPopupUrl(id), switchTo = true)
+                tabManager.openExtensionPopup(id)
             },
             onOpenOptions = { id -> tabManager.extensionManager.openOptions(id); showExtensions = false },
             onUninstall = { id -> tabManager.extensionManager.uninstall(id) },
@@ -946,6 +948,34 @@ fun BrowserScreen(
     }
 
     pendingAudit?.let { ExtensionPermissionAuditDialog(it) }
+
+    activeExtensionPopup?.let { popup ->
+        SafeModalSheet(onDismissRequest = { tabManager.extensionManager.dismissPopup() }) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        popup.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { tabManager.extensionManager.dismissPopup() }) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.close))
+                    }
+                }
+                GeckoViewContainer(
+                    session = popup.session,
+                    modifier = Modifier.fillMaxWidth().height(500.dp)
+                )
+            }
+        }
+    }
+
     pendingSitePermission?.let { SitePermissionDialog(it, onDismissSitePermission) }
 
     if (showPurgeDialog) {
@@ -1054,7 +1084,6 @@ private fun AddressBarPill(
         )
     }
 
-    // Only sync browser navigation URL when the user is NOT actively typing.
     LaunchedEffect(tabKey, currentUrl, isFocused) {
         if (!isFocused && fieldValue.text != currentUrl) {
             fieldValue = TextFieldValue(
@@ -1253,7 +1282,6 @@ private fun ResponsiveTabletToolbar(
                 modifier = Modifier.weight(1f).widthIn(min = 220.dp).padding(horizontal = 4.dp)
             )
 
-            // Shield / VPN button with live status dot
             Box(contentAlignment = Alignment.Center) {
                 AgniToolbarButton(
                     icon = Icons.Rounded.VerifiedUser,
@@ -1362,7 +1390,6 @@ private fun ShriHomeDashboard(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
         ) {
-            // Official Circular Shri Anveshaka Agni Lotus Logo
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -1451,7 +1478,6 @@ private fun ShriHomeDashboard(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp)
             )
 
-            // Single Official Homepage Link: Shri Sarvam
             if (showQuickLinks) {
                 Spacer(Modifier.height(24.dp))
                 Surface(
@@ -1524,7 +1550,6 @@ private fun ShriHomeDashboard(
             }
         }
 
-        // Custom Home Showcase Photo Slot BELOW "Source Code (GNU AGPLv3)"
         if (homePhotoBitmap != null) {
             val isEdge = homePhotoStyle == HomepagePhotoStyle.EDGE_TO_EDGE
             Spacer(Modifier.height(12.dp))
