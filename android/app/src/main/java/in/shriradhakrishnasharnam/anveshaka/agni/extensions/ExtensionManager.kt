@@ -38,6 +38,12 @@ import java.net.URL
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
+data class ActiveExtensionPopup(
+    val extensionId: String,
+    val title: String,
+    val session: GeckoSession
+)
+
 class ExtensionManager(
     private val context: Context,
     private val runtime: GeckoRuntime,
@@ -50,6 +56,10 @@ class ExtensionManager(
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val controller: WebExtensionController = runtime.webExtensionController
     private val webExtensions = ConcurrentHashMap<String, WebExtension>()
+    private val defaultBrowserActions = ConcurrentHashMap<String, WebExtension.Action>()
+    private val defaultPageActions = ConcurrentHashMap<String, WebExtension.Action>()
+    private val sessionBrowserActions = ConcurrentHashMap<Pair<GeckoSession, String>, WebExtension.Action>()
+    private val sessionPageActions = ConcurrentHashMap<Pair<GeckoSession, String>, WebExtension.Action>()
     private val responseCallbacks = ConcurrentHashMap<String, (JSONObject) -> Unit>()
     private var builtInExtension: WebExtension? = null
     private var nativePort: WebExtension.Port? = null
@@ -66,6 +76,9 @@ class ExtensionManager(
 
     private val _agentReady = MutableStateFlow(false)
     val agentReady: StateFlow<Boolean> = _agentReady.asStateFlow()
+
+    private val _activePopup = MutableStateFlow<ActiveExtensionPopup?>(null)
+    val activePopup: StateFlow<ActiveExtensionPopup?> = _activePopup.asStateFlow()
 
     init {
         runCatching {
@@ -102,6 +115,113 @@ class ExtensionManager(
             }
         }.onFailure { err ->
             CrashLogger.recordNonFatal(context, "ExtensionManager.promptDelegate", err)
+        }
+    }
+
+    private fun createActionDelegate(): WebExtension.ActionDelegate =
+        object : WebExtension.ActionDelegate {
+            override fun onBrowserAction(
+                extension: WebExtension,
+                session: GeckoSession?,
+                action: WebExtension.Action
+            ) {
+                val id = extension.id ?: return
+                if (session == null) {
+                    defaultBrowserActions[id] = action
+                } else {
+                    sessionBrowserActions[session to id] = action
+                }
+            }
+
+            override fun onPageAction(
+                extension: WebExtension,
+                session: GeckoSession?,
+                action: WebExtension.Action
+            ) {
+                val id = extension.id ?: return
+                if (session == null) {
+                    defaultPageActions[id] = action
+                } else {
+                    sessionPageActions[session to id] = action
+                }
+            }
+
+            override fun onTogglePopup(
+                extension: WebExtension,
+                action: WebExtension.Action
+            ): GeckoResult<GeckoSession> = openPopupSessionFor(extension)
+
+            override fun onOpenPopup(
+                extension: WebExtension,
+                action: WebExtension.Action
+            ): GeckoResult<GeckoSession> = openPopupSessionFor(extension)
+        }
+
+    private fun openPopupSessionFor(extension: WebExtension): GeckoResult<GeckoSession> {
+        dismissPopup()
+        val extId = extension.id.orEmpty()
+        val extName = extension.metaData?.name?.takeIf { it.isNotBlank() } ?: extId
+        val popupSession = GeckoSession()
+        popupSession.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onCloseRequest(session: GeckoSession) {
+                dismissPopup()
+            }
+        }
+        popupSession.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+                if (uri.startsWith("http") || uri.startsWith("moz-extension:")) {
+                    dismissPopup()
+                    onOpenUrlInTab(uri)
+                }
+                return null
+            }
+        }
+        runCatching { popupSession.open(runtime) }
+        _activePopup.value = ActiveExtensionPopup(extId, extName, popupSession)
+        return GeckoResult.fromValue(popupSession)
+    }
+
+    fun dismissPopup() {
+        val current = _activePopup.value
+        _activePopup.value = null
+        if (current != null) {
+            runCatching { current.session.close() }
+        }
+    }
+
+    fun setActiveTabSession(activeSession: GeckoSession?, allSessions: Collection<GeckoSession>) {
+        allSessions.forEach { s ->
+            runCatching { controller.setTabActive(s, s === activeSession) }
+        }
+    }
+
+    fun openExtensionAction(id: String, activeSession: GeckoSession?) {
+        val ext = webExtensions[id] ?: run {
+            onToast("Extension not loaded yet")
+            return
+        }
+        if (activeSession != null) {
+            runCatching { controller.setTabActive(activeSession, true) }
+        }
+
+        // Prefer the active tab's specific action, then fall back to default browserAction / pageAction
+        val action = (activeSession?.let { sessionBrowserActions[it to id] }
+            ?: defaultBrowserActions[id]
+            ?: activeSession?.let { sessionPageActions[it to id] }
+            ?: defaultPageActions[id])
+
+        if (action != null) {
+            runCatching { action.click() }
+                .onFailure { err -> onToast("Popup error: ${err.message}") }
+            return
+        }
+
+        // Fallback only if extension truly has no browserAction/pageAction registered
+        val opts = ext.metaData?.optionsPageUrl
+        if (!opts.isNullOrBlank()) {
+            onOpenUrlInTab(opts)
+        } else {
+            onToast("No popup action provided by ${ext.metaData?.name ?: id}")
         }
     }
 
@@ -181,7 +301,6 @@ class ExtensionManager(
                 }.onFailure { err ->
                     CrashLogger.recordNonFatal(context, "ExtensionManager.bgDelegate", err)
                 }
-                // Bind per-session content delegate to any sessions created before extension resolved
                 attachedSessions.forEach { session -> attachSessionDelegateInternal(session, ext) }
                 refreshList()
                 onReady()
@@ -210,17 +329,18 @@ class ExtensionManager(
         }
     }
 
-    /**
-     * MUST be called on every created/recovered GeckoSession so content-script messages
-     * reach native Kotlin on GeckoView 162.
-     */
     fun attachSessionDelegate(session: GeckoSession) {
         attachedSessions.add(session)
         builtInExtension?.let { ext -> attachSessionDelegateInternal(session, ext) }
+        webExtensions.values.filter { it.id != BUILT_IN_AGENT_ID }.forEach { ext ->
+            attachActionDelegateToSession(session, ext)
+        }
     }
 
     fun detachSessionDelegate(session: GeckoSession) {
         attachedSessions.remove(session)
+        sessionBrowserActions.keys.removeIf { it.first === session }
+        sessionPageActions.keys.removeIf { it.first === session }
     }
 
     private fun attachSessionDelegateInternal(session: GeckoSession, ext: WebExtension) {
@@ -229,6 +349,20 @@ class ExtensionManager(
         }.onFailure { err ->
             Log.d(TAG, "Session messageDelegate attach skipped: ${err.message}")
         }
+    }
+
+    private fun attachActionDelegateToSession(session: GeckoSession, ext: WebExtension) {
+        runCatching {
+            session.webExtensionController.setActionDelegate(ext, createActionDelegate())
+        }.onFailure { err ->
+            Log.d(TAG, "Session actionDelegate attach skipped: ${err.message}")
+        }
+    }
+
+    private fun bindExtensionActions(ext: WebExtension) {
+        if (ext.id == BUILT_IN_AGENT_ID) return
+        runCatching { ext.setActionDelegate(createActionDelegate()) }
+        attachedSessions.forEach { session -> attachActionDelegateToSession(session, ext) }
     }
 
     fun sendCommand(
@@ -292,6 +426,7 @@ class ExtensionManager(
                             if (ext == null) return@mapNotNull null
                             val id = ext.id ?: return@mapNotNull null
                             webExtensions[id] = ext
+                            bindExtensionActions(ext)
                             val meta = ext.metaData
                             InstalledExtensionInfo(
                                 id = id,
@@ -425,6 +560,7 @@ class ExtensionManager(
                     runCatching {
                         controller.install(fileUri).accept(
                             { ext ->
+                                if (ext != null) bindExtensionActions(ext)
                                 val name = ext?.metaData?.name ?: ext?.id.orEmpty()
                                 _statusMessage.value = "Installed: $name"
                                 onToast("Installed: $name")
@@ -498,6 +634,8 @@ class ExtensionManager(
         runCatching {
             controller.uninstall(ext).accept(
                 {
+                    defaultBrowserActions.remove(id)
+                    defaultPageActions.remove(id)
                     _statusMessage.value = "Removed: ${ext.metaData?.name ?: id}"
                     refreshList()
                 },
