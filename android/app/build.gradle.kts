@@ -56,9 +56,9 @@ android {
         }
 
         buildConfigField("String", "GECKOVIEW_VERSION", "\"$geckoViewVersion\"")
-        buildConfigField("String", "GITHUB_REPO", "\"Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni\"")
+        buildConfigField("String", "GITHUB_REPO", "\"shriradhakrishnasharnam-informatics/shriradhakrishna-anveshaka-agni\"")
         buildConfigField("String", "OFFICIAL_PORTAL", "\"https://shriradhakrishnasharnam-informatics.github.io/\"")
-        buildConfigField("String", "SOURCE_URL", "\"https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni\"")
+        buildConfigField("String", "SOURCE_URL", "\"https://github.com/shriradhakrishnasharnam-informatics/shriradhakrishna-anveshaka-agni\"")
     }
 
     signingConfigs {
