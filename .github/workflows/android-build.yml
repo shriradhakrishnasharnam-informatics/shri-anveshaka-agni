@@ -24,6 +24,7 @@ on:
     branches: ["main"]
     paths:
       - "android/**"
+      - "scripts/**"
       - ".github/workflows/android-build.yml"
 
 permissions:
@@ -80,6 +81,12 @@ jobs:
 
       - name: Fetch and trim Chrome DevTools Frontend + chobitsu (<35 MB)
         run: bash android/scripts/fetch-devtools-assets.sh
+
+      - name: Update Agni Logo Everywhere
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends librsvg2-bin
+          python3 scripts/update_agni_logo.py
 
       - name: Decode release keystore if secrets are configured
         id: signing
