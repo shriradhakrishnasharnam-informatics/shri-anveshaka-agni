@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="shriradhakrishna-anveshaka-agni">
+<!--
+  Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
+  Copyright (C) 2026 Shriradhakrishnasharnam Informatics
+  Founder: B. R. Shriradhakrishnasharnam
+  SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+  <defs>
+    <linearGradient id="badge-bg-shriradhakrishna-anveshaka-agni" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B8340B"/>
+      <stop offset="100%" stop-color="#B8340B"/>
+    </linearGradient>
+    <radialGradient id="badge-glow-shriradhakrishna-anveshaka-agni" cx="30%" cy="22%" r="72%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#badge-bg-shriradhakrishna-anveshaka-agni)" stroke="#FFD54F" stroke-opacity="0.55" stroke-width="6"/>
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#badge-glow-shriradhakrishna-anveshaka-agni)"/>
+  <g id="portal-card-icon" transform="translate(112.00,112.00) scale(12.0000)" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 2c.6 3.2-1 5.2-2.6 6.8C7.6 10.6 6 12.2 6 15a6 6 0 0 0 12 0c0-3.1-2-5.4-3.4-7.1-.3 1.4-1.2 2.4-2.1 2.9.6-2.4.9-5.8-.5-8.8z"/>
+  </g>
+</svg>
