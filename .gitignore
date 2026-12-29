@@ -35,3 +35,6 @@ SHA256SUMS.txt
 # Keep local agent rule files out of public repository
 AGENTS.md
 GEMINI.md
+
+__pycache__/
+*.pyc
