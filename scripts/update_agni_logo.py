@@ -410,9 +410,12 @@ def replace_old_svgs_everywhere():
         orig = path.read_text(encoding="utf-8", errors="ignore")
         text = orig
 
-        # 1. Standalone .svg file matching old icon
+        # 1. Standalone .svg file matching old icon (never overwrite org logo or wordmark logos!)
         if path.suffix.lower() == ".svg":
-            if any(m in text for m in old_markers) or "shri" in path.name.lower():
+            lname = path.name.lower()
+            if "informatics-logo" in lname or lname.endswith("-logo.svg"):
+                continue
+            if any(m in text for m in old_markers):
                 if text != STANDALONE_SVG:
                     path.write_text(STANDALONE_SVG, encoding="utf-8")
                     print(f"[replaced svg] {path.relative_to(REPO_ROOT)}")

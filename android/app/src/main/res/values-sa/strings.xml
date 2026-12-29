@@ -211,18 +211,19 @@
     <string name="delete_on_quit">निर्गमनसमये अन्वेषणदत्तांशं मार्जयतु</string>
     <string name="advanced_dev_section">उन्नत-विकासक-उपकरणानि</string>
 
-    <string name="home_photo_title">गृहपृष्ठ-प्रदर्शन-चित्रम्</string>
-    <string name="home_photo_choose">गृहचित्रं चिनुत</string>
-    <string name="home_photo_change">गृहचित्रं परिवर्तयतु</string>
-    <string name="home_photo_remove">निष्कासयतु / रिक्तं करोतु</string>
+    <string name="home_photo_title">गृहपृष्ठ-प्रदर्शन-भित्तिचित्रम्</string>
+    <string name="home_photo_choose">स्वकीयं चित्रं चिनुत</string>
+    <string name="home_photo_change">स्वकीयं चित्रं परिवर्तयतु</string>
+    <string name="home_photo_remove">मूलभित्तिचित्रं पुनः स्थापयतु</string>
+    <string name="home_photo_hide">भित्तिचित्रं गोपयतु</string>
     <string name="home_photo_fit">समीचीनम् (पूर्णम्)</string>
     <string name="home_photo_fill">पूरितम् (कर्तितम्)</string>
     <string name="home_photo_rounded">वर्तुल-पत्रम्</string>
     <string name="home_photo_edge">पर्यन्तात् पर्यन्तम्</string>
     <string name="home_photo_dim">मान्द्यम् / रात्रि-सुखम्</string>
     <string name="home_photo_sync_gray">धूसरवर्ण-प्रकारेण सह समन्वयः</string>
-    <string name="home_photo_applied">गृहचित्रम् अद्यतनीकृतम्</string>
-    <string name="home_photo_removed">गृहचित्रं निष्कासितम्</string>
+    <string name="home_photo_applied">गृह-भित्तिचित्रम् अद्यतनीकृतम्</string>
+    <string name="home_photo_removed">मूलं श्रीराधाकृष्ण-भित्तिचित्रं पुनः स्थापितम्</string>
 
     <string name="exit_reader">पठनप्रकारं त्यजतु</string>
     <string name="reader_read_aloud">उच्चैः पठतु</string>

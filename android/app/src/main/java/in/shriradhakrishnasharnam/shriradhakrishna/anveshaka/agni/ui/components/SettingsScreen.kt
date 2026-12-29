@@ -234,15 +234,20 @@ fun SettingsScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Text(stringResource(if (settings.homePhotoPath.isNullOrBlank()) R.string.home_photo_choose else R.string.home_photo_change))
                                 }
-                                if (!settings.homePhotoPath.isNullOrBlank()) {
+                                if (!settings.homePhotoPath.isNullOrBlank() || settings.homePhotoDisabled) {
                                     TextButton(onClick = onResetHomePhoto) {
                                         Icon(Icons.Outlined.Restore, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text(stringResource(R.string.home_photo_remove))
                                     }
                                 }
+                                if (!settings.homePhotoDisabled) {
+                                    TextButton(onClick = { onUpdateSettings { it.copy(homePhotoDisabled = true) } }) {
+                                        Text(stringResource(R.string.home_photo_hide))
+                                    }
+                                }
                             }
-                            if (!settings.homePhotoPath.isNullOrBlank()) {
+                            if (!settings.homePhotoDisabled) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(settings.homePhotoScale == HomepagePhotoScale.FIT, { onUpdateSettings { it.copy(homePhotoScale = HomepagePhotoScale.FIT) } }, { Text(stringResource(R.string.home_photo_fit)) })
                                     FilterChip(settings.homePhotoScale == HomepagePhotoScale.FILL, { onUpdateSettings { it.copy(homePhotoScale = HomepagePhotoScale.FILL) } }, { Text(stringResource(R.string.home_photo_fill)) })
@@ -409,7 +414,7 @@ fun SettingsScreen(
                                 TextButton(onClick = { onBack(); onOpenUrl(BuildConfig.OFFICIAL_PORTAL) }) {
                                     Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Shri Portal")
+                                    Text("Shriradhakrishna Sarvam")
                                 }
                                 TextButton(onClick = { onBack(); onOpenUrl(BuildConfig.SOURCE_URL) }) {
                                     Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(16.dp))

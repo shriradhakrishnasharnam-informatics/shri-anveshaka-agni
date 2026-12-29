@@ -211,18 +211,19 @@
     <string name="delete_on_quit">बंद करते समय ब्राउज़िंग डेटा हटाएँ</string>
     <string name="advanced_dev_section">उन्नत व डेवलपर</string>
 
-    <string name="home_photo_title">होम शोकेस फ़ोटो</string>
-    <string name="home_photo_choose">होम फ़ोटो चुनें</string>
-    <string name="home_photo_change">होम फ़ोटो बदलें</string>
-    <string name="home_photo_remove">हटाएँ / रिक्त रखें</string>
+    <string name="home_photo_title">होम शोकेस वॉलपेपर</string>
+    <string name="home_photo_choose">कस्टम फ़ोटो चुनें</string>
+    <string name="home_photo_change">कस्टम फ़ोटो बदलें</string>
+    <string name="home_photo_remove">मूल वॉलपेपर पुनर्स्थापित करें</string>
+    <string name="home_photo_hide">वॉलपेपर छिपाएँ</string>
     <string name="home_photo_fit">फिट (पूर्ण)</string>
     <string name="home_photo_fill">फ़िल (क्रॉप)</string>
     <string name="home_photo_rounded">गोल कार्ड</string>
     <string name="home_photo_edge">किनारे से किनारे</string>
     <string name="home_photo_dim">मंदता / रात्रि आराम</string>
     <string name="home_photo_sync_gray">ग्रेस्केल मोड के साथ सिंक करें</string>
-    <string name="home_photo_applied">होम शोकेस फ़ोटो अपडेट हो गई</string>
-    <string name="home_photo_removed">होम फ़ोटो हटाई गई</string>
+    <string name="home_photo_applied">होम शोकेस वॉलपेपर अपडेट हो गया</string>
+    <string name="home_photo_removed">मूल श्रीराधाकृष्ण वॉलपेपर पुनर्स्थापित हो गया</string>
 
     <string name="exit_reader">पठन मोड बंद करें</string>
     <string name="reader_read_aloud">बोलकर सुनाएँ</string>

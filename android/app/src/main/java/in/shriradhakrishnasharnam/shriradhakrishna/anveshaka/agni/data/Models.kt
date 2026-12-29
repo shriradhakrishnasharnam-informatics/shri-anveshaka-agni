@@ -197,6 +197,7 @@ data class BrowserSettings(
     val homePhotoStyle: HomepagePhotoStyle = HomepagePhotoStyle.ROUNDED_CARD,
     val homePhotoDimAlpha: Float = 0.0f,
     val homePhotoSyncGrayscale: Boolean = true,
+    val homePhotoDisabled: Boolean = false,
     // VPN / Privacy Routing (ALWAYS OFF by default on fresh install!)
     val vpnEnabled: Boolean = false,
     val vpnMode: VpnMode = VpnMode.OFF,

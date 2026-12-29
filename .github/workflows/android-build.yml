@@ -172,6 +172,7 @@ jobs:
             - **License:** GNU AGPLv3 (Upstream Mozilla GeckoView: MPL-2.0)
             - **Verify Integrity:** Compare APK hash against attached `SHA256SUMS.txt`.
             - **Obtainium Auto-Updates:** Add `https://github.com/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka-agni` in Obtainium.
+            - **Default Wallpaper:** Built-in serene Shriradhakrishna Anveshaka Agni wallpaper positioned cleanly below the AGPL license block (never obstructing the pinned Shriradhakrishna Sarvam portal).
 
             > A Shriradhakrishnasharnam Informatics Initiative | श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम | श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः
           files: |

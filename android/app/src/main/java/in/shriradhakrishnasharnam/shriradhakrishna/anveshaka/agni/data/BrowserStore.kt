@@ -78,6 +78,7 @@ class BrowserStore(context: Context) {
         homePhotoStyle = HomepagePhotoStyle.fromId(prefs.getString("home_photo_style", "rounded").orEmpty()),
         homePhotoDimAlpha = prefs.getFloat("home_photo_dim_alpha", 0f).coerceIn(0f, 0.80f),
         homePhotoSyncGrayscale = prefs.getBoolean("home_photo_sync_gray", true),
+        homePhotoDisabled = prefs.getBoolean("home_photo_disabled", false),
         vpnEnabled = prefs.getBoolean("vpn_enabled", false),
         vpnMode = VpnMode.fromId(prefs.getString("vpn_mode", "off").orEmpty()),
         vpnPreset = VpnProviderPreset.fromId(prefs.getString("vpn_preset", "orbot").orEmpty()),
@@ -126,6 +127,7 @@ class BrowserStore(context: Context) {
             .putString("home_photo_style", next.homePhotoStyle.id)
             .putFloat("home_photo_dim_alpha", next.homePhotoDimAlpha.coerceIn(0f, 0.80f))
             .putBoolean("home_photo_sync_gray", next.homePhotoSyncGrayscale)
+            .putBoolean("home_photo_disabled", next.homePhotoDisabled)
             .putBoolean("vpn_enabled", next.vpnEnabled)
             .putString("vpn_mode", next.vpnMode.id)
             .putString("vpn_preset", next.vpnPreset.id)

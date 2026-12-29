@@ -110,7 +110,7 @@ class MainActivity : AppCompatActivity() {
             val dir = File(filesDir, "homepage").apply { mkdirs() }
             saveSampledImage(uri, File(dir, "custom_showcase.jpg"), 1600) { path ->
                 if (path != null) {
-                    app.store.updateSettings { it.copy(homePhotoPath = path, homePhotoVersion = System.currentTimeMillis()) }
+                    app.store.updateSettings { it.copy(homePhotoPath = path, homePhotoVersion = System.currentTimeMillis(), homePhotoDisabled = false) }
                     toast(getString(R.string.home_photo_applied))
                 } else toast(getString(R.string.tab_bar_bg_error))
             }
@@ -407,7 +407,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetHomePhoto() {
         runCatching { File(filesDir, "homepage/custom_showcase.jpg").takeIf { it.exists() }?.delete() }
-        app.store.updateSettings { it.copy(homePhotoPath = null, homePhotoVersion = 0L) }
+        app.store.updateSettings { it.copy(homePhotoPath = null, homePhotoVersion = 0L, homePhotoDisabled = false) }
         toast(getString(R.string.home_photo_removed))
     }
 

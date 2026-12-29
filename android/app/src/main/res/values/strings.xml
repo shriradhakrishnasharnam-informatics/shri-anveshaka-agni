@@ -193,7 +193,7 @@
     <string name="firefox_themes_compat_note">Static desktop Firefox .xpi themes (manifest "theme") paint the native tab bar, toolbar, URL pill, and status bar. Dynamic JS-only browser.theme.update() themes have limited support on Android.</string>
     <string name="theme_applied_toast">Theme applied: %1$s</string>
     <string name="theme_install_failed">Theme install failed: %1$s</string>
-    <string name="theme_reset_done">Reset to default Shri Agni theme</string>
+    <string name="theme_reset_done">Reset to default Shriradhakrishna Anveshaka Agni theme</string>
 
     <string name="history">History</string>
     <string name="no_history">No browsing history yet.</string>
@@ -211,18 +211,19 @@
     <string name="delete_on_quit">Delete Browsing Data on Quit</string>
     <string name="advanced_dev_section">Advanced &amp; Developer</string>
 
-    <string name="home_photo_title">Home Showcase Photo</string>
-    <string name="home_photo_choose">Choose Home Photo</string>
-    <string name="home_photo_change">Change Home Photo</string>
-    <string name="home_photo_remove">Remove / Reset to Blank</string>
+    <string name="home_photo_title">Home Showcase Wallpaper</string>
+    <string name="home_photo_choose">Choose Custom Photo</string>
+    <string name="home_photo_change">Change Custom Photo</string>
+    <string name="home_photo_remove">Restore Default Wallpaper</string>
+    <string name="home_photo_hide">Hide Wallpaper</string>
     <string name="home_photo_fit">Fit (Full)</string>
     <string name="home_photo_fill">Fill (Crop)</string>
     <string name="home_photo_rounded">Rounded Card</string>
     <string name="home_photo_edge">Edge-to-Edge</string>
     <string name="home_photo_dim">Dim / Night Comfort</string>
     <string name="home_photo_sync_gray">Sync with Grayscale Mode</string>
-    <string name="home_photo_applied">Home showcase photo updated</string>
-    <string name="home_photo_removed">Home photo removed</string>
+    <string name="home_photo_applied">Home showcase wallpaper updated</string>
+    <string name="home_photo_removed">Restored default Shriradhakrishna wallpaper</string>
 
     <string name="exit_reader">Exit Reader</string>
     <string name="reader_read_aloud">Read Aloud</string>

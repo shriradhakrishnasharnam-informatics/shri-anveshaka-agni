@@ -650,6 +650,7 @@ fun BrowserScreen(
                             showQuickLinks = settings.showQuickLinks,
                             grayscale = settings.grayscaleMode,
                             homePhotoBitmap = homePhotoBitmap,
+                            homePhotoDisabled = settings.homePhotoDisabled,
                             homePhotoScale = settings.homePhotoScale,
                             homePhotoStyle = settings.homePhotoStyle,
                             homePhotoDimAlpha = settings.homePhotoDimAlpha,
@@ -1367,6 +1368,7 @@ private fun ShriHomeDashboard(
     showQuickLinks: Boolean,
     grayscale: Boolean,
     homePhotoBitmap: ImageBitmap?,
+    homePhotoDisabled: Boolean,
     homePhotoScale: HomepagePhotoScale,
     homePhotoStyle: HomepagePhotoStyle,
     homePhotoDimAlpha: Float,
@@ -1550,24 +1552,34 @@ private fun ShriHomeDashboard(
             }
         }
 
-        if (homePhotoBitmap != null) {
+        if (!homePhotoDisabled) {
             val isEdge = homePhotoStyle == HomepagePhotoStyle.EDGE_TO_EDGE
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = if (isEdge) 0.dp else 24.dp)
-                    .widthIn(max = if (isEdge) 1600.dp else 920.dp)
+                    .widthIn(max = if (isEdge) 1600.dp else 640.dp)
                     .let { if (isEdge) it else it.clip(RoundedCornerShape(20.dp)) }
                     .combinedClickable(onClick = {}, onLongClick = onPickHomePhoto)
             ) {
-                Image(
-                    bitmap = homePhotoBitmap,
-                    contentDescription = stringResource(R.string.home_photo_title),
-                    contentScale = if (homePhotoScale == HomepagePhotoScale.FIT) ContentScale.Fit else ContentScale.Crop,
-                    colorFilter = homePhotoFilter,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (homePhotoBitmap != null) {
+                    Image(
+                        bitmap = homePhotoBitmap,
+                        contentDescription = stringResource(R.string.home_photo_title),
+                        contentScale = if (homePhotoScale == HomepagePhotoScale.FIT) ContentScale.Fit else ContentScale.Crop,
+                        colorFilter = homePhotoFilter,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = R.drawable.default_agni_wallpaper),
+                        contentDescription = stringResource(R.string.home_photo_title),
+                        contentScale = if (homePhotoScale == HomepagePhotoScale.FIT) ContentScale.Fit else ContentScale.Crop,
+                        colorFilter = homePhotoFilter,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 if (homePhotoDimAlpha > 0f) {
                     Box(modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = homePhotoDimAlpha)))
                 }
