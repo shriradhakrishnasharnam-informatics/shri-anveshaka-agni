@@ -5,10 +5,6 @@
 # Shriradhakrishna Anveshaka Agni (श्रीराधाकृष्ण अन्वेषक अग्नि | श्रीराधाकृष्ण-अन्वेषक-अग्निः)
 
 <p align="center">
-  <img src="./docs/favicon.svg" alt="Shri Emblem" width="84" height="84" />
-</p>
-
-<p align="center">
   <img alt="Engine: Mozilla GeckoView" src="https://img.shields.io/badge/Engine-Mozilla%20GeckoView-D84315?style=flat-square" />
   <img alt="Extensions: Firefox Add-ons (.xpi)" src="https://img.shields.io/badge/Extensions-Firefox%20Add--ons%20(.xpi)-FF8F00?style=flat-square" />
   <img alt="DevTools: On-Device + Firefox Remote" src="https://img.shields.io/badge/DevTools-On--Device%20%2B%20Firefox%20Remote-880E4F?style=flat-square" />
