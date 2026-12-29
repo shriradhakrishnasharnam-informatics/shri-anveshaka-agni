@@ -1,6 +1,6 @@
 /*
  * Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
- * Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
+ * Copyright (C) 2026 Shriradhakrishnasharnam Informatics
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
@@ -8,7 +8,7 @@
 
 window.SHRI_I18N = {
   en: {
-    appTitle: "Shri Anveshaka Agni",
+    appTitle: "Shriradhakrishna Anveshaka Agni",
     appSubtitle: "GeckoView Companion & Firefox Extension Toolkit",
     heroBadgeEngine: "Mozilla GeckoView",
     heroBadgeExt: "Firefox Add-ons (.xpi)",
@@ -16,11 +16,11 @@ window.SHRI_I18N = {
     heroBadgeLicense: "GNU AGPLv3",
     heroHeading: "Privacy-Hardened Mozilla GeckoView Browser for Android & Tablets",
     heroDesc: "Install standard Firefox .xpi extensions (uBlock Origin, NoScript, Dark Reader), inspect pages with a desktop-grade on-device CDP DevTools bridge or Firefox Remote Debugging, and receive automated upstream GeckoView updates via GitHub Releases & Obtainium.",
-    heroNote: "Installs side-by-side with Chromium-based Shri Anveshaka using package ID in.shriradhakrishnasharnam.anveshaka.agni.",
+    heroNote: "Installs side-by-side with Chromium-based Shriradhakrishna Anveshaka using package ID in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.",
     btnObtainium: "Get Background Auto-Updates via Obtainium",
     btnObtainiumJson: "Obtainium JSON",
     btnDownloadLatest: "Download Latest APK",
-    btnSibling: "Chromium Sibling (Shri Anveshaka)",
+    btnSibling: "Chromium Sibling (Shriradhakrishna Anveshaka)",
     releaseTitle: "Latest Release Status",
     releaseLoading: "Fetching latest release from GitHub API…",
     releaseOffline: "Offline / no published release yet — pinned GeckoView 162.0.20261218144139",
@@ -80,7 +80,7 @@ window.SHRI_I18N = {
     dateLocale: "en-IN"
   },
   hi: {
-    appTitle: "श्री अन्वेषक अग्नि",
+    appTitle: "श्रीराधाकृष्ण अन्वेषक अग्नि",
     appSubtitle: "गेकोव्यू सहचर एवं फ़ायरफ़ॉक्स एक्सटेंशन टूलकिट",
     heroBadgeEngine: "मोज़िला गेकोव्यू",
     heroBadgeExt: "फ़ायरफ़ॉक्स ऐड-ऑन (.xpi)",
@@ -88,11 +88,11 @@ window.SHRI_I18N = {
     heroBadgeLicense: "GNU AGPLv3",
     heroHeading: "एंड्रॉइड और टैबलेट के लिए गोपनीयता-सशक्त मोज़िला गेकोव्यू ब्राउज़र",
     heroDesc: "मानक फ़ायरफ़ॉक्स .xpi एक्सटेंशन (uBlock Origin, NoScript, Dark Reader) इंस्टॉल करें, ऑन-डिवाइस CDP डेवटूल्स ब्रिज या फ़ायरफ़ॉक्स रिमोट डिबगिंग से निरीक्षण करें, और GitHub Releases व Obtainium द्वारा स्वचालित गेकोव्यू अपडेट प्राप्त करें।",
-    heroNote: "पैकेज आईडी in.shriradhakrishnasharnam.anveshaka.agni के कारण यह क्रोमियम-आधारित श्री अन्वेषक के साथ समानांतर (side-by-side) चलता है।",
+    heroNote: "पैकेज आईडी in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni के कारण यह क्रोमियम-आधारित श्रीराधाकृष्ण अन्वेषक के साथ समानांतर (side-by-side) चलता है।",
     btnObtainium: "Obtainium से पृष्ठभूमि स्वचालित अपडेट पाएँ",
     btnObtainiumJson: "Obtainium JSON",
     btnDownloadLatest: "नवीनतम APK डाउनलोड करें",
-    btnSibling: "क्रोमियम संस्करण (श्री अन्वेषक)",
+    btnSibling: "क्रोमियम संस्करण (श्रीराधाकृष्ण अन्वेषक)",
     releaseTitle: "नवीनतम रिलीज़ स्थिति",
     releaseLoading: "GitHub API से नवीनतम रिलीज़ प्राप्त की जा रही है…",
     releaseOffline: "ऑफ़लाइन / अभी कोई प्रकाशित रिलीज़ नहीं — पिन किया गया गेकोव्यू 162.0.20261218144139",
@@ -152,7 +152,7 @@ window.SHRI_I18N = {
     dateLocale: "hi-IN"
   },
   sa: {
-    appTitle: "श्री अन्वेषकः अग्निः",
+    appTitle: "श्रीराधाकृष्ण-अन्वेषक-अग्निः",
     appSubtitle: "गेकोव्यू-सहचरः फ़ायरफ़ॉक्स-विस्तार-उपकरणसमूहश्च",
     heroBadgeEngine: "मोज़िला गेकोव्यू",
     heroBadgeExt: "फ़ायरफ़ॉक्स-विस्ताराः (.xpi)",
@@ -160,11 +160,11 @@ window.SHRI_I18N = {
     heroBadgeLicense: "GNU AGPLv3",
     heroHeading: "एंड्रॉइड् तथा टैब्लेट्-यन्त्रेभ्यः गोपनीयता-रक्षितः मोज़िला गेकोव्यू अन्वेषकः",
     heroDesc: "मानक-फ़ायरफ़ॉक्स .xpi विस्तारान् (uBlock Origin, NoScript, Dark Reader) संस्थापयतु, यन्त्रस्थितेन CDP डेवटूल्स्-सेतुना वा फ़ायरफ़ॉक्स-दूरस्थ-दोषनिवारणेन पृष्ठानि परीक्षताम्, तथा GitHub Releases एवं Obtainium द्वारा स्वचालितानि गेकोव्यू-अद्यतनानि प्राप्नोतु।",
-    heroNote: "संकुल-अभिज्ञानेन in.shriradhakrishnasharnam.anveshaka.agni क्रोमियम्-आधारितेन श्री अन्वेषकेन सह युगपत् संस्थापयितुं शक्यते।",
+    heroNote: "संकुल-अभिज्ञानेन in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni क्रोमियम्-आधारितेन श्रीराधाकृष्ण अन्वेषकेन सह युगपत् संस्थापयितुं शक्यते।",
     btnObtainium: "Obtainium द्वारा स्वचालित-अद्यतनानि प्राप्नोतु",
     btnObtainiumJson: "Obtainium JSON",
     btnDownloadLatest: "नवीनतमं APK अवतारयतु",
-    btnSibling: "क्रोमियम्-संस्करणम् (श्री अन्वेषकः)",
+    btnSibling: "क्रोमियम्-संस्करणम् (श्रीराधाकृष्ण-अन्वेषकः)",
     releaseTitle: "नवीनतम-मुक्ति-स्थितिः",
     releaseLoading: "GitHub API तः नवीनतम-मुक्तिः आनीयते…",
     releaseOffline: "जालसम्पर्काभावे / अद्यापि न प्रकाशिता — स्थिरः गेकोव्यू 162.0.20261218144139",

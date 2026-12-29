@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
-  Copyright (C) 2026 B. R. Shriradhakrishnasharnam &amp; Shriradhakrishnasharnam Informatics
+  Copyright (C) 2026 Shriradhakrishnasharnam Informatics
 
   SPDX-License-Identifier: AGPL-3.0-or-later
   See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
@@ -11,8 +11,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#D84315" />
-  <meta name="description" content="Shri Anveshaka Agni — Mozilla GeckoView browser companion PWA, Obtainium auto-update hub, and offline Firefox WebExtension toolkit." />
-  <title>Shri Anveshaka Agni | श्री अन्वेषक अग्नि | श्री अन्वेषकः अग्निः</title>
+  <meta name="description" content="Shriradhakrishna Anveshaka Agni — Mozilla GeckoView browser companion PWA, Obtainium auto-update hub, and offline Firefox WebExtension toolkit." />
+  <title>Shriradhakrishna Anveshaka Agni | श्रीराधाकृष्ण अन्वेषक अग्नि | श्रीराधाकृष्ण-अन्वेषक-अग्निः</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -26,7 +26,7 @@
       <div class="brand">
         <img src="./favicon.svg" alt="Shri" width="42" height="42" />
         <div>
-          <div class="brand-title" data-i18n="appTitle">Shri Anveshaka Agni</div>
+          <div class="brand-title" data-i18n="appTitle">Shriradhakrishna Anveshaka Agni</div>
           <div class="brand-sub"><span data-i18n="appSubtitle">GeckoView Companion &amp; Firefox Extension Toolkit</span> · <span id="localizedDate"></span></div>
         </div>
       </div>
@@ -59,11 +59,11 @@
         </div>
         <h1 data-i18n="heroHeading">Privacy-Hardened Mozilla GeckoView Browser for Android &amp; Tablets</h1>
         <p data-i18n="heroDesc">Install standard Firefox .xpi extensions (uBlock Origin, NoScript, Dark Reader), inspect pages with a desktop-grade on-device CDP DevTools bridge or Firefox Remote Debugging, and receive automated upstream GeckoView updates via GitHub Releases &amp; Obtainium.</p>
-        <p class="release-meta" data-i18n="heroNote">Installs side-by-side with Chromium-based Shri Anveshaka using package ID in.shriradhakrishnasharnam.anveshaka.agni.</p>
+        <p class="release-meta" data-i18n="heroNote">Installs side-by-side with Chromium-based Shriradhakrishna Anveshaka using package ID in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.</p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni" rel="noopener" data-i18n="btnObtainium">Get Background Auto-Updates via Obtainium</a>
-          <a class="btn" href="./obtainium-shri-anveshaka-agni.json" download data-i18n="btnObtainiumJson">Obtainium JSON</a>
-          <a class="btn" href="https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka" rel="noopener" data-i18n="btnSibling">Chromium Sibling (Shri Anveshaka)</a>
+          <a class="btn btn-primary" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka-agni" rel="noopener" data-i18n="btnObtainium">Get Background Auto-Updates via Obtainium</a>
+          <a class="btn" href="./obtainium-shriradhakrishna-anveshaka-agni.json" download data-i18n="btnObtainiumJson">Obtainium JSON</a>
+          <a class="btn" href="https://github.com/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka" rel="noopener" data-i18n="btnSibling">Chromium Sibling (Shriradhakrishna Anveshaka)</a>
         </div>
       </article>
 
@@ -71,7 +71,7 @@
         <h2 data-i18n="releaseTitle">Latest Release Status</h2>
         <p id="releaseStatus" class="release-meta" data-i18n="releaseLoading">Fetching latest release from GitHub API…</p>
         <div class="cta-row">
-          <a class="btn btn-accent" id="latestApkBtn" href="https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni/releases/latest" rel="noopener" data-i18n="btnDownloadLatest">Download Latest APK</a>
+          <a class="btn btn-accent" id="latestApkBtn" href="https://github.com/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka-agni/releases/latest" rel="noopener" data-i18n="btnDownloadLatest">Download Latest APK</a>
           <button type="button" class="btn btn-sm" id="refreshReleaseBtn" data-i18n="btnRefreshRelease">Refresh Status</button>
         </div>
         <div id="checksumsBox" class="mono-box" style="margin-top:12px" hidden></div>
@@ -95,7 +95,7 @@
       <div class="grid-3">
         <div>
           <label for="pgHtml">HTML</label>
-          <textarea id="pgHtml">&lt;h3&gt;Namaste from Shri Anveshaka Agni&lt;/h3&gt;
+          <textarea id="pgHtml">&lt;h3&gt;Namaste from Shriradhakrishna Anveshaka Agni&lt;/h3&gt;
 &lt;button id="btn"&gt;Test Console&lt;/button&gt;</textarea>
         </div>
         <div>
@@ -135,7 +135,7 @@ document.getElementById("btn").onclick = () => console.info("Clicked at", new Da
       </div>
       <textarea id="mvInput" style="min-height:210px">{
   "manifest_version": 2,
-  "name": "Shri Anveshaka Agni DevTools Helper",
+  "name": "Shriradhakrishna Anveshaka Agni DevTools Helper",
   "version": "1.0.0",
   "browser_specific_settings": {
     "gecko": {
@@ -223,7 +223,7 @@ document.getElementById("btn").onclick = () => console.info("Clicked at", new Da
   <footer class="footer container">
     <div class="footer-strong" data-i18n="footerInit">A Shriradhakrishnasharnam Informatics Initiative</div>
     <div style="margin-top:6px">
-      <a href="https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni" rel="noopener" data-i18n="footerSource">Source Code (GNU AGPLv3)</a>
+      <a href="https://github.com/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka-agni" rel="noopener" data-i18n="footerSource">Source Code (GNU AGPLv3)</a>
       ·
       <a href="https://shriradhakrishnasharnam-informatics.github.io/" rel="noopener" data-i18n="footerPortal">Official Portal</a>
     </div>

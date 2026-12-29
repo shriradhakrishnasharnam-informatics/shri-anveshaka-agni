@@ -1,4 +1,4 @@
-# ProGuard / R8 rules for Shri Anveshaka Agni (Mozilla GeckoView)
+# ProGuard / R8 rules for Shriradhakrishna Anveshaka Agni (Mozilla GeckoView)
 -keep class org.mozilla.** { *; }
 -dontwarn org.mozilla.**
 
@@ -10,16 +10,16 @@
 }
 
 # Keep app runtime, bridge, theme, crash, media, vpn, updater, and data model classes
--keep class in.shriradhakrishnasharnam.anveshaka.agni.ShriAnveshakaAgniApp { *; }
--keep class in.shriradhakrishnasharnam.anveshaka.agni.MainActivity { *; }
--keep class in.shriradhakrishnasharnam.anveshaka.agni.data.** { *; }
--keep class in.shriradhakrishnasharnam.anveshaka.agni.devtools.** { *; }
--keep class in.shriradhakrishnasharnam.anveshaka.agni.extensions.** { *; }
--keep class in.shriradhakrishnasharnam.anveshaka.agni.themes.** { *; }
--keep class in.shriradhakrishnasharnam.anveshaka.agni.crash.** { *; }
--keep class in.shriradhakrishnasharnam.anveshaka.agni.media.** { *; }
--keep class in.shriradhakrishnasharnam.anveshaka.agni.vpn.** { *; }
--keep class in.shriradhakrishnasharnam.anveshaka.agni.updater.** { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ShriAnveshakaAgniApp { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.MainActivity { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.** { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.devtools.** { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.extensions.** { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.themes.** { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.crash.** { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.media.** { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.vpn.** { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.updater.** { *; }
 
 # Keep org.json and coroutines
 -keep class org.json.** { *; }

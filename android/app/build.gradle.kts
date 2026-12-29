@@ -1,6 +1,6 @@
 /*
  * Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
- * Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
+ * Copyright (C) 2026 Shriradhakrishnasharnam Informatics
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
@@ -40,11 +40,11 @@ val releaseKeystorePath = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank
 val hasReleaseSigning = releaseKeystorePath != null && File(releaseKeystorePath).exists()
 
 android {
-    namespace = "in.shriradhakrishnasharnam.anveshaka.agni"
+    namespace = "in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "in.shriradhakrishnasharnam.anveshaka.agni"
+        applicationId = "in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode

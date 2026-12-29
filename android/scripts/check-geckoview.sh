@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
-# Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
+# Copyright (C) 2026 Shriradhakrishnasharnam Informatics
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Checks Mozilla's official Maven repository for the latest stable GeckoView release,

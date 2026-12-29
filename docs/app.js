@@ -1,6 +1,6 @@
 /*
  * Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
- * Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
+ * Copyright (C) 2026 Shriradhakrishnasharnam Informatics
  *
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
@@ -9,9 +9,9 @@
 (() => {
   "use strict";
 
-  const REPO = "Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni";
+  const REPO = "Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka-agni";
   const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
-  const DB_NAME = "shri-anveshaka-agni-db";
+  const DB_NAME = "shriradhakrishna-anveshaka-agni-db";
   const DB_STORE = "workspace";
 
   let currentLang = localStorage.getItem("shri_agni_lang") || "en";
@@ -378,7 +378,7 @@
     document.getElementById("exportBackupBtn").addEventListener("click", async () => {
       const records = await idbGetAll();
       const payload = {
-        app: "Shri Anveshaka Agni Companion PWA",
+        app: "Shriradhakrishna Anveshaka Agni Companion PWA",
         exportedAt: new Date().toISOString(),
         preferences: { lang: currentLang, theme: currentTheme, grayscale: isGrayscale },
         records
@@ -387,7 +387,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "shri-anveshaka-agni-toolkit-backup.json";
+      a.download = "shriradhakrishna-anveshaka-agni-toolkit-backup.json";
       a.click();
       URL.revokeObjectURL(url);
       showToast(t("toastExported"));

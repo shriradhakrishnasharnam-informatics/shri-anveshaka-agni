@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Shri Anveshaka Agni (GeckoView)
+    name: Build Shriradhakrishna Anveshaka Agni (GeckoView)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
 
@@ -77,7 +77,7 @@ jobs:
           echo "geckoview_version=${VER}" >> "$GITHUB_OUTPUT"
           echo "release_version=${RELEASE_VER}" >> "$GITHUB_OUTPUT"
           echo "release_tag=v${RELEASE_VER}" >> "$GITHUB_OUTPUT"
-          echo "Building Shri Anveshaka Agni v${RELEASE_VER} (GeckoView ${VER})"
+          echo "Building Shriradhakrishna Anveshaka Agni v${RELEASE_VER} (GeckoView ${VER})"
 
       - name: Fetch and trim Chrome DevTools Frontend + chobitsu (<35 MB)
         run: bash android/scripts/fetch-devtools-assets.sh
@@ -136,14 +136,14 @@ jobs:
           UNIV_SRC="$(find "${APK_DIR}" -name "*universal*.apk" | head -n 1 || true)"
 
           if [[ -n "${ARM64_SRC}" ]]; then
-            cp "${ARM64_SRC}" "${OUT_DIR}/ShriAnveshakaAgni-${REL_VER}-arm64-v8a.apk"
+            cp "${ARM64_SRC}" "${OUT_DIR}/ShriradhakrishnaAnveshakaAgni-${REL_VER}-arm64-v8a.apk"
           fi
           if [[ -n "${UNIV_SRC}" ]]; then
-            cp "${UNIV_SRC}" "${OUT_DIR}/ShriAnveshakaAgni-${REL_VER}-universal.apk"
+            cp "${UNIV_SRC}" "${OUT_DIR}/ShriradhakrishnaAnveshakaAgni-${REL_VER}-universal.apk"
           fi
           if [[ -z "${ARM64_SRC}" && -z "${UNIV_SRC}" ]]; then
             ANY_APK="$(find "${APK_DIR}" -name "*.apk" | head -n 1)"
-            cp "${ANY_APK}" "${OUT_DIR}/ShriAnveshakaAgni-${REL_VER}-universal.apk"
+            cp "${ANY_APK}" "${OUT_DIR}/ShriradhakrishnaAnveshakaAgni-${REL_VER}-universal.apk"
           fi
 
           (cd "${OUT_DIR}" && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
@@ -153,7 +153,7 @@ jobs:
       - name: Upload workflow APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ShriAnveshakaAgni-${{ steps.meta.outputs.release_version }}
+          name: ShriradhakrishnaAnveshakaAgni-${{ steps.meta.outputs.release_version }}
           path: ${{ steps.artifacts.outputs.out_dir }}/*
 
       - name: Publish GitHub Release
@@ -161,17 +161,17 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.release_tag }}
-          name: Shri Anveshaka Agni ${{ steps.meta.outputs.release_tag }}
+          name: Shriradhakrishna Anveshaka Agni ${{ steps.meta.outputs.release_tag }}
           generate_release_notes: true
           make_latest: true
           body: |
-            ## Shri Anveshaka Agni — Mozilla GeckoView `${{ steps.meta.outputs.geckoview_version }}` (Build `r${{ github.run_number }}`)
+            ## Shriradhakrishna Anveshaka Agni — Mozilla GeckoView `${{ steps.meta.outputs.geckoview_version }}` (Build `r${{ github.run_number }}`)
 
-            - **Package ID:** `in.shriradhakrishnasharnam.anveshaka.agni` (installs side-by-side with Chromium-based Shri Anveshaka)
+            - **Package ID:** `in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni` (installs side-by-side with Chromium-based Shriradhakrishna Anveshaka)
             - **Build flavor:** `${{ steps.artifacts.outputs.build_flavor }}`
             - **License:** GNU AGPLv3 (Upstream Mozilla GeckoView: MPL-2.0)
             - **Verify Integrity:** Compare APK hash against attached `SHA256SUMS.txt`.
-            - **Obtainium Auto-Updates:** Add `https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka-agni` in Obtainium.
+            - **Obtainium Auto-Updates:** Add `https://github.com/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka-agni` in Obtainium.
 
             > A Shriradhakrishnasharnam Informatics Initiative | श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम | श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः
           files: |
