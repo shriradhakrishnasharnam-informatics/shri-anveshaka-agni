@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icons/shriradhakrishnasharnam-informatics-logo.svg" width="180" alt="Shriradhakrishnasharnam Informatics" />
+</p>
+
 # Shri Anveshaka Agni (श्री अन्वेषक अग्नि | श्री अन्वेषकः अग्निः)
 
 <p align="center">

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
-# Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
+# Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
+# Copyright (C) 2026 B. R. Shriradhakrishnasharnam & Shriradhakrishnasharnam Informatics
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # Fetches prebuilt official Chrome DevTools Frontend (via chii) + chobitsu CDP agent
