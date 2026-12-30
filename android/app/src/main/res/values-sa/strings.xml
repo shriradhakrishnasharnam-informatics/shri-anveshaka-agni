@@ -357,12 +357,8 @@
     <string name="about_know_rights">स्व-अधिकारान् जानीत</string>
     <string name="about_know_rights_body">GNU AGPL-3.0-or-later अधीनं मुक्तं सॉफ्टवेयरम्: उपयोगे, अध्ययने, संशोधने, संविभागे च भवतः स्वतन्त्रता अस्ति।</string>
     <string name="about_licensing">अनुज्ञप्ति-सूचना</string>
-    <string name="about_licensing_body">संकुलसंकेतः: GNU AGPL-3.0-or-later (वाणिज्यिक-अनुज्ञप्तिः अपि लभ्यते)।
-गेकोव्यू-यन्त्रम्: MPL-2.0।</string>
+    <string name="about_licensing_body">संकुलसंकेतः: GNU AGPL-3.0-or-later (वाणिज्यिक-अनुज्ञप्तिः अपि लभ्यते)।\nगेकोव्यू-यन्त्रम्: MPL-2.0।</string>
     <string name="about_libraries">प्रयुक्ताः पुस्तकालयाः</string>
-    <string name="about_libraries_body">• GeckoView Runtime (MPL-2.0)
-• AndroidX / Jetpack Compose Material 3 (Apache-2.0)
-• Material Icons Extended (Apache-2.0)
-• KotlinX Coroutines (Apache-2.0)</string>
+    <string name="about_libraries_body">• GeckoView Runtime (MPL-2.0)\n• AndroidX / Jetpack Compose Material 3 (Apache-2.0)\n• Material Icons Extended (Apache-2.0)\n• KotlinX Coroutines (Apache-2.0)</string>
     <string name="no_settings_match">कोऽपि अनुरूप-विन्यासः न लब्धः।</string>
 </resources>

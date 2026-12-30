@@ -350,21 +350,15 @@
     <string name="about_produced_by">Produced by Shriradhakrishnasharnam Informatics</string>
     <string name="about_founder">Founder: B. R. Shriradhakrishnasharnam</string>
     <string name="about_android_os">Operating System</string>
-    <string name="about_whats_new">What's new</string>
+    <string name="about_whats_new">What\'s new</string>
     <string name="about_support">Support</string>
     <string name="about_privacy_notice">Privacy notice</string>
     <string name="about_privacy_notice_body">Shriradhakrishna Anveshaka Agni collects zero telemetry, zero advertising identifiers, and zero cloud analytics. Bookmarks, history, settings, and crash logs stay strictly on your device.</string>
     <string name="about_know_rights">Know your rights</string>
     <string name="about_know_rights_body">Free and open-source software under GNU AGPL-3.0-or-later: you have the freedom to run, inspect, modify, and share this browser under the license terms. Trademarks remain reserved under Section 7(e).</string>
     <string name="about_licensing">Licensing information</string>
-    <string name="about_licensing_body">Application code: GNU AGPL-3.0-or-later (commercial dual-licensing available via Shriradhakrishnasharnam Informatics).
-Section 7(e) Trademark Reservation applies to official brand names and SVG emblems.
-Underlying GeckoView Engine: MPL-2.0.</string>
+    <string name="about_licensing_body">Application code: GNU AGPL-3.0-or-later (commercial dual-licensing available via Shriradhakrishnasharnam Informatics).\nSection 7(e) Trademark Reservation applies to official brand names and SVG emblems.\nUnderlying GeckoView Engine: MPL-2.0.</string>
     <string name="about_libraries">Libraries that we use</string>
-    <string name="about_libraries_body">• GeckoView Runtime (MPL-2.0)
-• AndroidX &amp; Jetpack Compose Material 3 (Apache-2.0)
-• Material Icons Extended (Apache-2.0)
-• KotlinX Coroutines (Apache-2.0)
-• Local on-device DevTools agent</string>
+    <string name="about_libraries_body">• GeckoView Runtime (MPL-2.0)\n• AndroidX &amp; Jetpack Compose Material 3 (Apache-2.0)\n• Material Icons Extended (Apache-2.0)\n• KotlinX Coroutines (Apache-2.0)\n• Local on-device DevTools agent</string>
     <string name="no_settings_match">No matching settings found.</string>
 </resources>

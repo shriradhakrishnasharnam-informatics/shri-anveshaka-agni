@@ -357,13 +357,8 @@
     <string name="about_know_rights">अपने अधिकार जानें</string>
     <string name="about_know_rights_body">GNU AGPL-3.0-or-later के तहत मुक्त और ओपन-सोर्स सॉफ्टवेयर: लाइसेंस शर्तों के अंतर्गत आपको उपयोग, अध्ययन, संशोधन और साझा करने की स्वतंत्रता है।</string>
     <string name="about_licensing">लाइसेंस जानकारी</string>
-    <string name="about_licensing_body">ऐप कोड: GNU AGPL-3.0-or-later (श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स से वाणिज्यिक लाइसेंस उपलब्ध)।
-धारा 7(e) ट्रेडमार्क आरक्षण लागू।
-गेकोव्यू इंजन: MPL-2.0।</string>
+    <string name="about_licensing_body">ऐप कोड: GNU AGPL-3.0-or-later (श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स से वाणिज्यिक लाइसेंस उपलब्ध)।\nधारा 7(e) ट्रेडमार्क आरक्षण लागू।\nगेकोव्यू इंजन: MPL-2.0।</string>
     <string name="about_libraries">प्रयुक्त लाइब्रेरी</string>
-    <string name="about_libraries_body">• GeckoView Runtime (MPL-2.0)
-• AndroidX व Jetpack Compose Material 3 (Apache-2.0)
-• Material Icons Extended (Apache-2.0)
-• KotlinX Coroutines (Apache-2.0)</string>
+    <string name="about_libraries_body">• GeckoView Runtime (MPL-2.0)\n• AndroidX व Jetpack Compose Material 3 (Apache-2.0)\n• Material Icons Extended (Apache-2.0)\n• KotlinX Coroutines (Apache-2.0)</string>
     <string name="no_settings_match">कोई मेल खाने वाली सेटिंग नहीं मिली।</string>
 </resources>
