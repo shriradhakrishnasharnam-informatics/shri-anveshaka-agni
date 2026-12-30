@@ -64,6 +64,9 @@ object DeveloperGate {
     fun canEnableRemoteDebugging(settings: BrowserSettings): Boolean =
         settings.developerModeEnabled && settings.remoteDebuggingEnabled
 
+    fun canInstallLocalXpi(settings: BrowserSettings): Boolean =
+        settings.developerModeEnabled && settings.allowLocalXpiInstall
+
     data class FeatureFlagSpec(
         val key: String,
         val title: String,

@@ -10,7 +10,9 @@ package `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.componen
 
 import android.app.DownloadManager
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,15 +23,18 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -38,8 +43,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BugReport
@@ -51,12 +59,16 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.AlertDialog
@@ -82,12 +94,20 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.ImeAction
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.DeveloperGate
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.extensions.ExtensionStoreClient
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.extensions.StoreExtensionItem
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -384,9 +404,12 @@ fun ExtensionsSheet(
     activeTheme: AgniFirefoxTheme,
     settings: BrowserSettings,
     statusMessage: String?,
+    installingSlugs: Set<String> = emptySet(),
+    onInstallStoreAddon: (StoreExtensionItem) -> Unit = {},
     onInstallFromUrl: (String) -> Unit,
     onPickLocalXpi: () -> Unit,
     onPickLocalThemeXpi: () -> Unit,
+    onBrowseExtensionStore: () -> Unit = {},
     onBrowseFirefoxThemes: () -> Unit,
     onApplyTheme: (String) -> Unit,
     onDeleteTheme: (String) -> Unit,
@@ -401,310 +424,473 @@ fun ExtensionsSheet(
     onDismiss: () -> Unit
 ) {
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
+    var searchExpanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var urlInput by remember { mutableStateOf("") }
+    var storeItems by remember { mutableStateOf<List<StoreExtensionItem>>(emptyList()) }
+    var storeLoading by remember { mutableStateOf(false) }
+    val localXpiAllowed = DeveloperGate.canInstallLocalXpi(settings)
+    val coroutineScope = rememberCoroutineScope()
 
-    SafeModalSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .heightIn(max = 620.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (selectedTab == 0) Icons.Outlined.Extension else Icons.Outlined.Palette,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(if (selectedTab == 0) R.string.extensions else R.string.themes_and_tab_bar),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
-                }
-            }
-
-            TabRow(selectedTabIndex = selectedTab) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text(stringResource(R.string.extensions_tab_label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text(stringResource(R.string.themes_tab_label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-
-            if (selectedTab == 0) {
-                OutlinedTextField(
-                    value = urlInput,
-                    onValueChange = { urlInput = it },
-                    label = { Text(stringResource(R.string.install_from_amo)) },
-                    placeholder = { Text(stringResource(R.string.extension_url_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Button(
-                        onClick = {
-                            if (urlInput.isNotBlank()) {
-                                onInstallFromUrl(urlInput.trim())
-                                urlInput = ""
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(R.string.install))
-                    }
-                    OutlinedButton(
-                        onClick = onPickLocalXpi,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Outlined.FileOpen, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.install_local_xpi), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-
-                if (!statusMessage.isNullOrBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        statusMessage,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(8.dp))
-
-                if (extensions.isEmpty()) {
-                    Text(
-                        stringResource(R.string.no_extensions_installed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp)
-                    )
-                } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(extensions, key = { it.id }) { ext ->
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                if (ext.isBuiltIn) stringResource(R.string.built_in_agent) else ext.name,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                "${ext.id} • v${ext.version}",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (!ext.isBuiltIn) {
-                                            Switch(
-                                                checked = ext.enabled,
-                                                onCheckedChange = { onToggleEnabled(ext.id, it) }
-                                            )
-                                        }
-                                    }
-                                    if (ext.description.isNotBlank()) {
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(ext.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    if (ext.permissions.isNotEmpty()) {
-                                        Spacer(Modifier.height(6.dp))
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            ext.permissions.take(6).forEach { perm ->
-                                                AssistChip(onClick = {}, label = { Text(perm, style = MaterialTheme.typography.labelMedium) })
-                                            }
-                                        }
-                                    }
-                                    if (!ext.isBuiltIn) {
-                                        Spacer(Modifier.height(4.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            TextButton(onClick = { onOpenPopup(ext.id) }) {
-                                                Text(stringResource(R.string.open_popup))
-                                            }
-                                            if (!ext.optionsPageUrl.isNullOrBlank()) {
-                                                TextButton(onClick = { onOpenOptions(ext.id) }) {
-                                                    Text(stringResource(R.string.open_options))
-                                                }
-                                            }
-                                            TextButton(
-                                                onClick = { onUninstall(ext.id) },
-                                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                                            ) {
-                                                Text(stringResource(R.string.remove))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+    val runStoreSearch: (String) -> Unit = { q ->
+        coroutineScope.launch {
+            storeLoading = true
+            storeItems = if (q.isBlank()) {
+                ExtensionStoreClient.fetchRecommended()
             } else {
-                // Themes & Tab Bar Tab
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ExtensionStoreClient.search(q)
+            }
+            storeLoading = false
+        }
+    }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 0 && storeItems.isEmpty()) {
+            storeLoading = true
+            storeItems = ExtensionStoreClient.fetchRecommended()
+            storeLoading = false
+        }
+    }
+
+    val enabledList = remember(extensions) { extensions.filter { it.enabled && !it.isBuiltIn } }
+    val disabledList = remember(extensions) { extensions.filter { !it.enabled && !it.isBuiltIn } }
+    val builtInList = remember(extensions) { extensions.filter { it.isBuiltIn } }
+    val installedIds = remember(extensions) { extensions.map { it.id.lowercase() }.toSet() }
+    val installedNames = remember(extensions) { extensions.map { it.name.lowercase() }.toSet() }
+    val catalogFiltered = remember(storeItems, installedIds, installedNames) {
+        storeItems.filter { item ->
+            (item.guid.isBlank() || item.guid.lowercase() !in installedIds) &&
+                item.name.lowercase() !in installedNames
+        }
+    }
+
+    BackHandler(onBack = onDismiss)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Top App Bar (<- Extensions   Search)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 6.dp, vertical = 8.dp)
                 ) {
-                    Text(
-                        stringResource(R.string.extension_themes_compat_note),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(onClick = {
-                            onDismiss()
-                            onBrowseFirefoxThemes()
-                        }) {
-                            Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.browse_extension_themes))
-                        }
-                        OutlinedButton(onClick = onPickLocalThemeXpi) {
-                            Icon(Icons.Outlined.FileOpen, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.install_theme_xpi))
-                        }
-                    }
-
-                    HorizontalDivider()
-                    Text(stringResource(R.string.tab_bar_bg_title), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        stringResource(R.string.tab_bar_bg_hint),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(onClick = onPickTabBarImage) {
-                            Icon(Icons.Outlined.Image, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.tab_bar_bg_choose))
-                        }
-                        TextButton(
-                            enabled = !settings.tabBarBgImagePath.isNullOrBlank(),
-                            onClick = onResetTabBarImage
-                        ) {
-                            Icon(Icons.Outlined.Restore, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.tab_bar_bg_reset))
-                        }
-                    }
-
-                    if (!settings.tabBarBgImagePath.isNullOrBlank() || activeTheme.themeFrameImagePath != null) {
-                        Column {
-                            Text(
-                                "${stringResource(R.string.tab_bar_overlay_dim)}: ${(settings.tabBarBgDimAlpha * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                            Slider(
-                                value = settings.tabBarBgDimAlpha,
-                                onValueChange = onDimAlphaChange,
-                                valueRange = 0f..0.85f
-                            )
-                        }
-                    }
-
-                    HorizontalDivider()
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.installed_themes), style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = onResetTheme) {
-                            Icon(Icons.Outlined.Restore, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.reset_default_theme))
-                        }
-                    }
-
-                    if (installedThemes.isEmpty()) {
-                        Text(
-                            stringResource(R.string.no_themes_installed),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.back)
                         )
-                    } else {
-                        installedThemes.forEach { theme ->
-                            val isActive = activeTheme.id == theme.id
-                            Card(
-                                border = if (isActive) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                    }
+                    Text(
+                        text = stringResource(if (selectedTab == 0) R.string.extensions else R.string.themes_and_tab_bar),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f).padding(start = 4.dp)
+                    )
+                    if (selectedTab == 0) {
+                        IconButton(onClick = {
+                            searchExpanded = !searchExpanded
+                            if (!searchExpanded && searchQuery.isNotBlank()) {
+                                searchQuery = ""
+                                runStoreSearch("")
+                            }
+                        }) {
+                            Icon(
+                                if (searchExpanded) Icons.Outlined.Close else Icons.Outlined.Search,
+                                contentDescription = stringResource(R.string.ext_search_hint)
+                            )
+                        }
+                    }
+                }
+
+                TabRow(selectedTabIndex = selectedTab) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = { Text(stringResource(R.string.extensions), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = { Text(stringResource(R.string.themes_tab_label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
+
+                if (selectedTab == 0) {
+                    if (searchExpanded) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = { Text(stringResource(R.string.ext_search_hint)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { runStoreSearch(searchQuery) }),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(onClick = { runStoreSearch(searchQuery) }) {
+                                Text(stringResource(R.string.search_action))
+                            }
+                        }
+                    }
+
+                    if (!statusMessage.isNullOrBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = statusMessage,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        // ENABLED
+                        if (enabledList.isNotEmpty()) {
+                            item {
+                                ExtSectionHeader(stringResource(R.string.ext_section_enabled))
+                            }
+                            items(enabledList, key = { "en_${it.id}" }) { ext ->
+                                InstalledExtensionRow(
+                                    ext = ext,
+                                    onToggleEnabled = onToggleEnabled,
+                                    onOpenPopup = onOpenPopup,
+                                    onOpenOptions = onOpenOptions,
+                                    onUninstall = onUninstall
+                                )
+                            }
+                            item { HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp)) }
+                        }
+
+                        // DISABLED
+                        if (disabledList.isNotEmpty()) {
+                            item {
+                                ExtSectionHeader(stringResource(R.string.ext_section_disabled))
+                            }
+                            items(disabledList, key = { "dis_${it.id}" }) { ext ->
+                                InstalledExtensionRow(
+                                    ext = ext,
+                                    onToggleEnabled = onToggleEnabled,
+                                    onOpenPopup = onOpenPopup,
+                                    onOpenOptions = onOpenOptions,
+                                    onUninstall = onUninstall
+                                )
+                            }
+                            item { HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp)) }
+                        }
+
+                        // RECOMMENDED / STORE SEARCH RESULTS
+                        item {
+                            ExtSectionHeader(
+                                if (searchQuery.isNotBlank()) stringResource(R.string.ext_section_search_results)
+                                else stringResource(R.string.ext_section_recommended)
+                            )
+                        }
+
+                        if (storeLoading && catalogFiltered.isEmpty()) {
+                            item {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(12.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)
                                 ) {
-                                    // Swatch preview
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        listOfNotNull(
-                                            theme.effectiveFrameColor,
-                                            theme.toolbar,
-                                            theme.tabSelected ?: theme.tabLine
-                                        ).take(3).forEach { c ->
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(18.dp)
-                                                    .clip(CircleShape)
-                                                    .background(Color(c))
-                                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.width(10.dp))
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    Text(stringResource(R.string.ext_store_loading))
+                                }
+                            }
+                        } else if (catalogFiltered.isEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.ext_store_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                                )
+                            }
+                        } else {
+                            items(catalogFiltered, key = { "store_${it.slug}" }) { item ->
+                                StoreExtensionRow(
+                                    item = item,
+                                    isInstalling = installingSlugs.contains(item.slug),
+                                    onInstall = { onInstallStoreAddon(item) }
+                                )
+                            }
+                        }
+
+                        item {
+                            OutlinedButton(
+                                onClick = {
+                                    onDismiss()
+                                    onBrowseExtensionStore()
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.ext_browse_store_more))
+                            }
+                        }
+
+                        // BUILT-IN ENGINE BRIDGE (compact read-only row if Developer Mode ON)
+                        if (settings.developerModeEnabled && builtInList.isNotEmpty()) {
+                            item { HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp)) }
+                            items(builtInList, key = { "bi_${it.id}" }) { ext ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(Icons.Outlined.BugReport, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                                    Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(theme.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        if (theme.version.isNotBlank()) {
-                                            Text("v${theme.version}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.built_in_agent), fontWeight = FontWeight.Medium)
+                                        Text(
+                                            "${ext.id} · v${ext.version}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    AssistChip(onClick = {}, label = { Text(stringResource(R.string.ext_badge_builtin)) })
+                                }
+                            }
+                        }
+
+                        // DEVELOPER-ONLY LOCAL .XPI SIDELOAD SECTION (OFF BY DEFAULT!)
+                        item {
+                            HorizontalDivider(modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
+                            if (localXpiAllowed) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                ) {
+                                    Text(
+                                        stringResource(R.string.ext_developer_sideload_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    OutlinedTextField(
+                                        value = urlInput,
+                                        onValueChange = { urlInput = it },
+                                        label = { Text(stringResource(R.string.install_from_amo)) },
+                                        placeholder = { Text(stringResource(R.string.extension_url_hint)) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                if (urlInput.isNotBlank()) {
+                                                    onInstallFromUrl(urlInput.trim())
+                                                    urlInput = ""
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(stringResource(R.string.install))
+                                        }
+                                        OutlinedButton(
+                                            onClick = onPickLocalXpi,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(Icons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(R.string.install_local_xpi), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
-                                    TextButton(onClick = { onApplyTheme(theme.id) }) {
-                                        Text(stringResource(if (isActive) R.string.theme_active_badge else R.string.apply_theme))
-                                    }
-                                    IconButton(onClick = { onDeleteTheme(theme.id) }) {
-                                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.delete))
+                                }
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Lock,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.local_xpi_locked_hint),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Themes & Tab Bar Tab
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.extension_themes_compat_note),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(onClick = {
+                                onDismiss()
+                                onBrowseFirefoxThemes()
+                            }) {
+                                Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.browse_extension_themes))
+                            }
+                            if (localXpiAllowed) {
+                                OutlinedButton(onClick = onPickLocalThemeXpi) {
+                                    Icon(Icons.Outlined.FileOpen, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.install_theme_xpi))
+                                }
+                            }
+                        }
+
+                        HorizontalDivider()
+                        Text(stringResource(R.string.tab_bar_bg_title), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.tab_bar_bg_hint),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(onClick = onPickTabBarImage) {
+                                Icon(Icons.Outlined.Image, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.tab_bar_bg_choose))
+                            }
+                            TextButton(
+                                enabled = !settings.tabBarBgImagePath.isNullOrBlank(),
+                                onClick = onResetTabBarImage
+                            ) {
+                                Icon(Icons.Outlined.Restore, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.tab_bar_bg_reset))
+                            }
+                        }
+
+                        if (!settings.tabBarBgImagePath.isNullOrBlank() || activeTheme.themeFrameImagePath != null) {
+                            Column {
+                                Text(
+                                    "${stringResource(R.string.tab_bar_overlay_dim)}: ${(settings.tabBarBgDimAlpha * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Slider(
+                                    value = settings.tabBarBgDimAlpha,
+                                    onValueChange = onDimAlphaChange,
+                                    valueRange = 0f..0.85f
+                                )
+                            }
+                        }
+
+                        HorizontalDivider()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.installed_themes), style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = onResetTheme) {
+                                Icon(Icons.Outlined.Restore, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.reset_default_theme))
+                            }
+                        }
+
+                        if (installedThemes.isEmpty()) {
+                            Text(
+                                stringResource(R.string.no_themes_installed),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            installedThemes.forEach { theme ->
+                                val isActive = activeTheme.id == theme.id
+                                Card(
+                                    border = if (isActive) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(12.dp)
+                                    ) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            listOfNotNull(
+                                                theme.effectiveFrameColor,
+                                                theme.toolbar,
+                                                theme.tabSelected ?: theme.tabLine
+                                            ).take(3).forEach { c ->
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(18.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(c))
+                                                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(theme.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (theme.version.isNotBlank()) {
+                                                Text("v${theme.version}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                        TextButton(onClick = { onApplyTheme(theme.id) }) {
+                                            Text(stringResource(if (isActive) R.string.theme_active_badge else R.string.apply_theme))
+                                        }
+                                        IconButton(onClick = { onDeleteTheme(theme.id) }) {
+                                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.delete))
+                                        }
                                     }
                                 }
                             }
@@ -712,7 +898,204 @@ fun ExtensionsSheet(
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun ExtSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
+    )
+}
+
+@Composable
+private fun InstalledExtensionRow(
+    ext: InstalledExtensionInfo,
+    onToggleEnabled: (String, Boolean) -> Unit,
+    onOpenPopup: (String) -> Unit,
+    onOpenOptions: (String) -> Unit,
+    onUninstall: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { if (ext.enabled) onOpenPopup(ext.id) }
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Icon(
+                    Icons.Outlined.Extension,
+                    contentDescription = null,
+                    tint = if (ext.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = ext.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (ext.description.isNotBlank()) {
+                    Text(
+                        text = ext.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Text(
+                        text = "v${ext.version}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = ext.enabled,
+                onCheckedChange = { onToggleEnabled(ext.id, it) }
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(start = 54.dp, top = 2.dp)
+        ) {
+            if (ext.enabled) {
+                TextButton(onClick = { onOpenPopup(ext.id) }) {
+                    Text(stringResource(R.string.open_popup))
+                }
+            }
+            if (!ext.optionsPageUrl.isNullOrBlank()) {
+                TextButton(onClick = { onOpenOptions(ext.id) }) {
+                    Text(stringResource(R.string.open_options))
+                }
+            }
+            TextButton(
+                onClick = { onUninstall(ext.id) },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Text(stringResource(R.string.remove))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoreExtensionRow(
+    item: StoreExtensionItem,
+    isInstalling: Boolean,
+    onInstall: () -> Unit
+) {
+    var iconBmp by remember(item.iconUrl) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(item.iconUrl) {
+        if (item.iconUrl.isNotBlank()) {
+            iconBmp = ExtensionStoreClient.loadIconBitmap(item.iconUrl)?.asImageBitmap()
+        }
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = !isInstalling, onClick = onInstall)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            val bmp = iconBmp
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp,
+                    contentDescription = item.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().padding(4.dp).clip(RoundedCornerShape(6.dp))
+                )
+            } else {
+                Icon(
+                    Icons.Outlined.Extension,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (item.summary.isNotBlank()) {
+                Text(
+                    text = item.summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (item.rating > 0.0 || item.reviewCount > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.padding(top = 2.dp)
+                ) {
+                    val filled = Math.round(item.rating).toInt().coerceIn(0, 5)
+                    for (s in 1..5) {
+                        Icon(
+                            imageVector = if (s <= filled) Icons.Outlined.Star else Icons.Outlined.StarOutline,
+                            contentDescription = null,
+                            tint = if (s <= filled) Color(0xFFB388FF) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.ext_reviews_format, item.reviewCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        if (isInstalling) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)) {
+                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.2.dp)
+            }
+        } else {
+            IconButton(onClick = onInstall) {
+                Icon(
+                    Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.install),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

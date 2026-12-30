@@ -320,7 +320,7 @@ class TabManager(
         navStates[id] = TabNavState(
             currentUrl = if (isHome) BrowserTabState.ABOUT_HOME else rewrittenUrl,
             isShowingHome = isHome,
-            canReturnToHome = false
+            canReturnToHome = !isHome
         )
         sessions[id] = session
 
@@ -467,6 +467,10 @@ class TabManager(
         }
         val url = rewriteAmoDesktopUrl(resolveUrlOrSearch(trimmed))
         if (isXpiInstallUrl(url) && ::extensionManager.isInitialized) {
+            if (!DeveloperGate.canInstallLocalXpi(store.settings.value)) {
+                onToast("Local .xpi installation is off. Enable Settings → Advanced → Developer Settings → Allow local .xpi installation.")
+                return
+            }
             extensionManager.installXpiFromUrlAsync(url)
             onToast("Inspecting .xpi package…")
             return

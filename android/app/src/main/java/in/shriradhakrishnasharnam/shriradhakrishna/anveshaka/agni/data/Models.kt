@@ -254,6 +254,7 @@ data class BrowserSettings(
     // Developer Settings Gate (STRICTLY OFF BY DEFAULT!)
     val developerModeEnabled: Boolean = false,
     val allowInternalUrls: Boolean = false,
+    val allowLocalXpiInstall: Boolean = false,
     val devtoolsMenuEnabled: Boolean = false,
     val customPrefsJson: String = "{}",
     val featureFlagsJson: String = "{}",

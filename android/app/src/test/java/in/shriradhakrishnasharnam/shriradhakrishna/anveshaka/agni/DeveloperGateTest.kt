@@ -23,10 +23,12 @@ class DeveloperGateTest {
         val defaults = BrowserSettings()
         assertFalse(defaults.developerModeEnabled)
         assertFalse(defaults.allowInternalUrls)
+        assertFalse(defaults.allowLocalXpiInstall)
         assertFalse(defaults.devtoolsMenuEnabled)
         assertFalse(defaults.remoteDebuggingEnabled)
         assertFalse(DeveloperGate.canShowDevToolsMenu(defaults))
         assertFalse(DeveloperGate.canEnableRemoteDebugging(defaults))
+        assertFalse(DeveloperGate.canInstallLocalXpi(defaults))
     }
 
     @Test
@@ -42,10 +44,15 @@ class DeveloperGateTest {
         val masterOnly = defaults.copy(developerModeEnabled = true)
         assertFalse(DeveloperGate.canAccessInternalUrl(masterOnly, "agni://config"))
         assertFalse(DeveloperGate.canShowDevToolsMenu(masterOnly))
+        assertFalse(DeveloperGate.canInstallLocalXpi(masterOnly))
+
+        val xpiWithoutMaster = defaults.copy(developerModeEnabled = false, allowLocalXpiInstall = true)
+        assertFalse(DeveloperGate.canInstallLocalXpi(xpiWithoutMaster))
 
         val fullyOn = defaults.copy(
             developerModeEnabled = true,
             allowInternalUrls = true,
+            allowLocalXpiInstall = true,
             devtoolsMenuEnabled = true,
             remoteDebuggingEnabled = true
         )
@@ -53,6 +60,7 @@ class DeveloperGateTest {
         assertTrue(DeveloperGate.canAccessInternalUrl(fullyOn, "about:support"))
         assertTrue(DeveloperGate.canShowDevToolsMenu(fullyOn))
         assertTrue(DeveloperGate.canEnableRemoteDebugging(fullyOn))
+        assertTrue(DeveloperGate.canInstallLocalXpi(fullyOn))
         assertEquals("config", DeveloperGate.canonicalInternalRoute("about:config"))
         assertEquals("flags", DeveloperGate.canonicalInternalRoute("agni://flags?tab=all"))
     }

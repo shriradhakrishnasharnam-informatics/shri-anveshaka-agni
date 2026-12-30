@@ -229,12 +229,20 @@ class MainActivity : AppCompatActivity() {
                         onDismissSitePermission = { pendingSitePermission = null },
                         onDismissContextMenu = { pendingContextMenu = null },
                         onPickLocalXpi = {
-                            runCatching { pickXpiLauncher.launch(arrayOf("application/x-xpinstall", "application/zip", "*/*")) }
-                                .onFailure { toast("Cannot open file picker: ${it.message}") }
+                            if (!`in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.DeveloperGate.canInstallLocalXpi(app.store.settings.value)) {
+                                toast(getString(R.string.local_xpi_locked_toast))
+                            } else {
+                                runCatching { pickXpiLauncher.launch(arrayOf("application/x-xpinstall", "application/zip", "*/*")) }
+                                    .onFailure { toast("Cannot open file picker: ${it.message}") }
+                            }
                         },
                         onPickLocalThemeXpi = {
-                            runCatching { pickThemeXpiLauncher.launch(arrayOf("application/x-xpinstall", "application/zip", "*/*")) }
-                                .onFailure { toast("Cannot open theme picker: ${it.message}") }
+                            if (!`in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.DeveloperGate.canInstallLocalXpi(app.store.settings.value)) {
+                                toast(getString(R.string.local_xpi_locked_toast))
+                            } else {
+                                runCatching { pickThemeXpiLauncher.launch(arrayOf("application/x-xpinstall", "application/zip", "*/*")) }
+                                    .onFailure { toast("Cannot open theme picker: ${it.message}") }
+                            }
                         },
                         onApplyTheme = { themeId ->
                             app.themeManager.applyTheme(themeId)
@@ -356,7 +364,13 @@ class MainActivity : AppCompatActivity() {
         val path = data.path?.lowercase().orEmpty()
         runCatching {
             when {
-                path.endsWith(".xpi") || intent.type == "application/x-xpinstall" -> tm.extensionManager.installLocalXpi(data)
+                path.endsWith(".xpi") || intent.type == "application/x-xpinstall" -> {
+                    if (`in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.DeveloperGate.canInstallLocalXpi(app.store.settings.value)) {
+                        tm.extensionManager.installLocalXpi(data)
+                    } else {
+                        toast(getString(R.string.local_xpi_locked_toast))
+                    }
+                }
                 scheme == "http" || scheme == "https" -> tm.createTab(data.toString(), switchTo = true)
             }
         }.onFailure { err -> toast("Could not handle link: ${err.message}") }

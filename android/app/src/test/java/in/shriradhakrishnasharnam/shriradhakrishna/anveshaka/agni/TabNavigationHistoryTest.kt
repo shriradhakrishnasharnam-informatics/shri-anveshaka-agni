@@ -76,4 +76,21 @@ class TabNavigationHistoryTest {
         assertEquals("https://site-a.example/", resumed.currentUrl)
         assertTrue(resumed.canReturnToHome)
     }
+
+    @Test
+    fun externalTab_back_returnsToHome_insteadOfExiting() {
+        val state = TabNavState(
+            currentUrl = "https://external.example/page",
+            isShowingHome = false,
+            canReturnToHome = false,
+            sessionCanGoBack = false,
+            sessionCanGoForward = false
+        )
+        assertTrue(state.effectiveCanGoBack)
+        val (atHome, action) = NavigationHistoryController.resolveBack(state)
+        assertEquals(NavAction.ShowHome("https://external.example/page"), action)
+        assertTrue(atHome.isShowingHome)
+        assertEquals(BrowserTabState.ABOUT_HOME, atHome.currentUrl)
+        assertTrue(atHome.effectiveCanGoForward)
+    }
 }

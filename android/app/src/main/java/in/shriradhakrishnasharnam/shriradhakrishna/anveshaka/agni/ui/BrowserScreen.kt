@@ -13,7 +13,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.extensions.ExtensionStoreClient
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -326,6 +328,7 @@ fun BrowserScreen(
     val extStatus by tabManager.extensionManager.statusMessage.collectAsState()
     val pendingAudit by tabManager.extensionManager.pendingAudit.collectAsState()
     val activeExtensionPopup by tabManager.extensionManager.activePopup.collectAsState()
+    val installingSlugs by tabManager.extensionManager.installingSlugs.collectAsState()
     val isDevToolsOpen by tabManager.isDevToolsOpen.collectAsState()
     val dockMode by tabManager.devToolsDockMode.collectAsState()
     val devToolsFrontendUrl by tabManager.devToolsFrontendUrl.collectAsState()
@@ -470,6 +473,54 @@ fun BrowserScreen(
             cm?.setPrimaryClip(ClipData.newPlainText("url", text))
             onToast(copiedText)
         }.onFailure { onToast("$actionErrPrefix: ${it.message}") }
+    }
+
+    val isOnWebPage = activeTab != null && !DeveloperGate.isHomeUrl(activeTab.url)
+    val shouldHandleBack =
+        pendingContextMenu != null ||
+            pendingSitePermission != null ||
+            pendingAudit != null ||
+            activeExtensionPopup != null ||
+            showPurgeDialog ||
+            showFindBar ||
+            showSiteInfo ||
+            showOverflow ||
+            showVpnSheet ||
+            showTabGrid ||
+            showExtensions ||
+            showBookmarks ||
+            showHistory ||
+            showDownloads ||
+            showSettingsScreen ||
+            isDevToolsOpen ||
+            activeTab?.isReaderMode == true ||
+            activeTab?.canGoBack == true ||
+            isOnWebPage
+
+    BackHandler(enabled = shouldHandleBack) {
+        when {
+            pendingContextMenu != null -> onDismissContextMenu()
+            pendingSitePermission != null -> onDismissSitePermission()
+            pendingAudit != null -> pendingAudit?.onDeny?.invoke()
+            activeExtensionPopup != null -> tabManager.extensionManager.dismissPopup()
+            showPurgeDialog -> showPurgeDialog = false
+            showFindBar -> {
+                showFindBar = false
+                findQuery = ""
+                tabManager.clearFind()
+            }
+            showSiteInfo -> showSiteInfo = false
+            showOverflow -> showOverflow = false
+            showVpnSheet -> showVpnSheet = false
+            showTabGrid -> showTabGrid = false
+            showExtensions -> showExtensions = false
+            showBookmarks -> showBookmarks = false
+            showHistory -> showHistory = false
+            showDownloads -> showDownloads = false
+            showSettingsScreen -> showSettingsScreen = false
+            isDevToolsOpen -> tabManager.closeDevTools()
+            activeTab?.isReaderMode == true || activeTab?.canGoBack == true || isOnWebPage -> tabManager.goBack()
+        }
     }
 
     // Full-screen modern Settings destination
@@ -970,9 +1021,12 @@ fun BrowserScreen(
             activeTheme = activeFirefoxTheme,
             settings = settings,
             statusMessage = extStatus,
+            installingSlugs = installingSlugs,
+            onInstallStoreAddon = { item -> tabManager.extensionManager.installStoreAddon(item) },
             onInstallFromUrl = { url -> scope.launch { tabManager.extensionManager.installFromAmoOrUrl(url) } },
             onPickLocalXpi = onPickLocalXpi,
             onPickLocalThemeXpi = onPickLocalThemeXpi,
+            onBrowseExtensionStore = { tabManager.createTab(ExtensionStoreClient.getStoreWebUrl(), true) },
             onBrowseFirefoxThemes = { tabManager.createTab("https://addons.mozilla.org/en-US/firefox/themes/", true) },
             onApplyTheme = onApplyTheme,
             onDeleteTheme = onDeleteTheme,

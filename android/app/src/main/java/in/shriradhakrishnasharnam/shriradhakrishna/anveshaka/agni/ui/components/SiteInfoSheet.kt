@@ -8,7 +8,6 @@
 
 package `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -28,16 +28,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DesktopWindows
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,7 +52,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,7 +71,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.R
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.security.CertificateParser
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.security.ParsedCertificate
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.security.SiteSecurityInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SiteInfoSheet(
@@ -79,11 +89,49 @@ fun SiteInfoSheet(
     onToggleDesktop: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val host = securityInfo?.host?.takeIf { it.isNotBlank() }
-        ?: runCatching { java.net.URI(url).host.orEmpty() }.getOrDefault(url)
+    val parsedUri = remember(url) { runCatching { java.net.URI(url) }.getOrNull() }
+    val host = securityInfo?.host?.takeIf { it.isNotBlank() } ?: parsedUri?.host.orEmpty()
+    val port = parsedUri?.port?.takeIf { it > 0 } ?: 443
     val isSecure = securityInfo?.isSecure ?: url.startsWith("https://", ignoreCase = true)
-    val cert = securityInfo?.certificate
-    var certExpanded by remember { mutableStateOf(false) }
+
+    var showCertViewer by remember { mutableStateOf(isSecure) }
+    var chain by remember(url, securityInfo) {
+        mutableStateOf(
+            when {
+                !securityInfo?.certificateChain.isNullOrEmpty() -> securityInfo!!.certificateChain
+                securityInfo?.certificate != null -> listOf(securityInfo.certificate)
+                else -> emptyList()
+            }
+        )
+    }
+    var fetchingChain by remember(url) { mutableStateOf(false) }
+
+    // Fetch the verified full chain (leaf + intermediate + root) strictly when the user taps Lock
+    LaunchedEffect(host, port, isSecure) {
+        if (isSecure && host.isNotBlank() && url.startsWith("https://", ignoreCase = true)) {
+            fetchingChain = true
+            val fetched = withContext(Dispatchers.IO) {
+                CertificateParser.fetchVerifiedChain(host, port)
+            }
+            if (fetched.isNotEmpty()) {
+                chain = fetched
+            }
+            fetchingChain = false
+        }
+    }
+
+    if (showCertViewer && isSecure) {
+        CertificateViewerDialog(
+            host = host,
+            securityModeLabel = securityInfo?.securityModeLabel ?: "Verified TLS",
+            chain = chain,
+            isLoadingChain = fetchingChain,
+            onCopyText = onCopyText,
+            onOpenSiteControls = { showCertViewer = false },
+            onDismiss = onDismiss
+        )
+        return
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -153,31 +201,31 @@ fun SiteInfoSheet(
 
                     HorizontalDivider()
 
-                    // Expandable X.509 Certificate Details
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { certExpanded = !certExpanded }
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                    if (isSecure) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { showCertViewer = true }
+                        ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.padding(14.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                     Icon(Icons.Outlined.Security, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                     Spacer(Modifier.width(10.dp))
                                     Column {
-                                        Text(stringResource(R.string.certificate_details), fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.certificate_viewer_title), fontWeight = FontWeight.SemiBold)
+                                        val leaf = chain.firstOrNull()
                                         Text(
-                                            text = when {
-                                                cert != null -> "Issued by ${cert.issuerOrg.ifBlank { cert.issuerCommonName }}"
-                                                isSecure -> securityInfo?.securityModeLabel ?: "HTTPS / TLS encrypted"
-                                                else -> stringResource(R.string.certificate_unavailable)
+                                            text = if (leaf != null) {
+                                                "Issued by ${leaf.issuerOrg.ifBlank { leaf.issuerCommonName }}"
+                                            } else {
+                                                securityInfo?.securityModeLabel ?: "HTTPS / TLS encrypted"
                                             },
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -186,58 +234,7 @@ fun SiteInfoSheet(
                                         )
                                     }
                                 }
-                                Icon(
-                                    if (certExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                    contentDescription = null
-                                )
-                            }
-
-                            AnimatedVisibility(visible = certExpanded) {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.padding(top = 12.dp)
-                                ) {
-                                    if (cert == null) {
-                                        Text(
-                                            text = if (isSecure) {
-                                                "TLS session active (${securityInfo?.securityModeLabel ?: "verified"}), but the server X.509 certificate object was not exposed by this load."
-                                            } else {
-                                                "No SSL/TLS certificate — connection is unencrypted."
-                                            },
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    } else {
-                                        CertFieldRow("Subject CN", cert.subjectCommonName)
-                                        if (cert.subjectOrg.isNotBlank()) CertFieldRow("Organization (O)", cert.subjectOrg)
-                                        if (cert.subjectOrgUnit.isNotBlank()) CertFieldRow("Unit (OU)", cert.subjectOrgUnit)
-                                        if (cert.subjectAltNames.isNotEmpty()) {
-                                            CertFieldRow("SANs", cert.subjectAltNames.take(12).joinToString(", "))
-                                        }
-                                        HorizontalDivider()
-                                        CertFieldRow("Issuer CN", cert.issuerCommonName)
-                                        if (cert.issuerOrg.isNotBlank()) CertFieldRow("Issuer O", cert.issuerOrg)
-                                        HorizontalDivider()
-                                        CertFieldRow("Valid From", cert.validFromFormatted)
-                                        CertFieldRow(
-                                            "Valid Until",
-                                            "${cert.validUntilFormatted} (${if (cert.isExpired) "EXPIRED" else "${cert.daysRemaining}d left"})"
-                                        )
-                                        CertFieldRow("Serial Number", cert.serialHex, mono = true)
-                                        CertFieldRow("Signature Algo", cert.signatureAlgorithm)
-                                        CertFieldRow(
-                                            "Public Key",
-                                            if (cert.publicKeyBits > 0) "${cert.publicKeyAlgorithm} (${cert.publicKeyBits}-bit)"
-                                            else cert.publicKeyAlgorithm
-                                        )
-                                        if (cert.sha256Fingerprint.isNotBlank()) {
-                                            CopyableFingerprintRow("SHA-256", cert.sha256Fingerprint, onCopyText)
-                                        }
-                                        if (cert.sha1Fingerprint.isNotBlank()) {
-                                            CopyableFingerprintRow("SHA-1", cert.sha1Fingerprint, onCopyText)
-                                        }
-                                    }
-                                }
+                                Icon(Icons.Outlined.ChevronRight, contentDescription = null)
                             }
                         }
                     }
@@ -315,36 +312,315 @@ fun SiteInfoSheet(
     }
 }
 
+/**
+ * Full-detail X.509 Certificate Viewer matching reference layout:
+ * Chain dropdown selector -> ISSUED TO -> ISSUED BY -> VALIDITY PERIOD ->
+ * SHA-256 FINGERPRINTS (Certificate + Public Key) -> EXTENSIONS (full SAN list).
+ */
 @Composable
-private fun CertFieldRow(label: String, value: String, mono: Boolean = false) {
+fun CertificateViewerDialog(
+    host: String,
+    securityModeLabel: String,
+    chain: List<ParsedCertificate>,
+    isLoadingChain: Boolean,
+    onCopyText: (String) -> Unit,
+    onOpenSiteControls: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedIdx by remember(chain.size) { mutableIntStateOf(0) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val cert = chain.getOrNull(selectedIdx) ?: chain.firstOrNull()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 22.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 12.dp,
+                modifier = Modifier
+                    .widthIn(max = 580.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.92f)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    // Header: Title + Close
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.certificate_viewer_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = onOpenSiteControls) {
+                                Text(stringResource(R.string.site_controls_short))
+                            }
+                            IconButton(onClick = onDismiss) {
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close))
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+
+                    // Chain selector dropdown (*.domain.com ▾)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(enabled = chain.size > 1) { menuOpen = true }
+                                .padding(vertical = 10.dp, horizontal = 4.dp)
+                        ) {
+                            Text(
+                                text = cert?.subjectCommonName?.ifBlank { host } ?: host,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isLoadingChain && chain.isEmpty()) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    Icons.Outlined.ArrowDropDown,
+                                    contentDescription = stringResource(R.string.certificate_chain_select)
+                                )
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false }
+                        ) {
+                            chain.forEachIndexed { idx, c ->
+                                val role = when {
+                                    idx == 0 -> stringResource(R.string.cert_role_leaf)
+                                    idx == chain.lastIndex -> stringResource(R.string.cert_role_root)
+                                    else -> stringResource(R.string.cert_role_intermediate)
+                                }
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(
+                                                c.subjectCommonName.ifBlank { c.subjectOrg.ifBlank { "Certificate #${idx + 1}" } },
+                                                fontWeight = if (idx == selectedIdx) FontWeight.Bold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                role,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        selectedIdx = idx
+                                        menuOpen = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp))
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 12.dp)
+                    ) {
+                        if (cert == null) {
+                            if (isLoadingChain) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.padding(vertical = 20.dp)
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    Text(stringResource(R.string.certificate_loading))
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.certificate_tls_no_object, securityModeLabel),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            // ISSUED TO
+                            CertSectionHeader(stringResource(R.string.cert_section_issued_to))
+                            CertDetailBlock(
+                                label = stringResource(R.string.cert_common_name),
+                                value = cert.subjectCommonName.ifBlank { host }
+                            )
+                            if (cert.subjectOrg.isNotBlank()) {
+                                CertDetailBlock(stringResource(R.string.cert_organisation), cert.subjectOrg)
+                            }
+                            if (cert.subjectOrgUnit.isNotBlank()) {
+                                CertDetailBlock(stringResource(R.string.cert_org_unit), cert.subjectOrgUnit)
+                            }
+                            CertDetailCopyBlock(
+                                label = stringResource(R.string.cert_serial_number),
+                                value = cert.serialHex.ifBlank { "—" },
+                                mono = true,
+                                onCopy = onCopyText
+                            )
+
+                            // ISSUED BY
+                            Spacer(Modifier.height(4.dp))
+                            CertSectionHeader(stringResource(R.string.cert_section_issued_by))
+                            CertDetailBlock(
+                                label = stringResource(R.string.cert_common_name),
+                                value = cert.issuerCommonName.ifBlank { "—" }
+                            )
+                            if (cert.issuerOrg.isNotBlank()) {
+                                CertDetailBlock(stringResource(R.string.cert_organisation), cert.issuerOrg)
+                            }
+
+                            // VALIDITY PERIOD
+                            Spacer(Modifier.height(4.dp))
+                            CertSectionHeader(stringResource(R.string.cert_section_validity))
+                            CertDetailBlock(
+                                label = stringResource(R.string.cert_issued_on),
+                                value = cert.validFromDisplay
+                            )
+                            CertDetailBlock(
+                                label = stringResource(R.string.cert_expires_on),
+                                value = if (cert.isExpired) "${cert.validUntilDisplay} (Expired)" else cert.validUntilDisplay
+                            )
+
+                            // SHA-256 FINGERPRINTS
+                            Spacer(Modifier.height(4.dp))
+                            CertSectionHeader(stringResource(R.string.cert_section_fingerprints))
+                            if (cert.sha256FingerprintSpaced.isNotBlank()) {
+                                CertDetailCopyBlock(
+                                    label = stringResource(R.string.cert_fp_certificate),
+                                    value = cert.sha256FingerprintSpaced,
+                                    mono = true,
+                                    onCopy = onCopyText
+                                )
+                            }
+                            if (cert.publicKeySha256Fingerprint.isNotBlank()) {
+                                CertDetailCopyBlock(
+                                    label = stringResource(R.string.cert_fp_public_key),
+                                    value = cert.publicKeySha256Fingerprint,
+                                    mono = true,
+                                    onCopy = onCopyText
+                                )
+                            }
+
+                            // EXTENSIONS -> Subject Alternative Name (full list, zero truncation!)
+                            if (cert.subjectAltNames.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                CertSectionHeader(stringResource(R.string.cert_section_extensions))
+                                Text(
+                                    text = stringResource(R.string.cert_san_heading),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    cert.subjectAltNames.forEach { san ->
+                                        Text(
+                                            text = san,
+                                            fontSize = 14.sp,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CertSectionHeader(title: String) {
+    Text(
+        text = title.uppercase(),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.6.sp,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+    )
+}
+
+@Composable
+private fun CertDetailBlock(label: String, value: String, mono: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         Text(
             text = value,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
-            fontWeight = FontWeight.Medium
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
         )
     }
 }
 
 @Composable
-private fun CopyableFingerprintRow(label: String, value: String, onCopy: (String) -> Unit) {
+private fun CertDetailCopyBlock(
+    label: String,
+    value: String,
+    mono: Boolean = false,
+    onCopy: (String) -> Unit
+) {
     Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth()
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .clickable { onCopy(value) }
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
             Text(
-                text = value,
-                fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            Text(
+                text = value,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+            )
         }
-        IconButton(onClick = { onCopy(value) }, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy $label", modifier = Modifier.size(16.dp))
+        IconButton(onClick = { onCopy(value) }, modifier = Modifier.size(34.dp)) {
+            Icon(
+                Icons.Outlined.ContentCopy,
+                contentDescription = "Copy $label",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 }

@@ -80,6 +80,9 @@ class ExtensionManager(
     private val _activePopup = MutableStateFlow<ActiveExtensionPopup?>(null)
     val activePopup: StateFlow<ActiveExtensionPopup?> = _activePopup.asStateFlow()
 
+    private val _installingSlugs = MutableStateFlow<Set<String>>(emptySet())
+    val installingSlugs: StateFlow<Set<String>> = _installingSlugs.asStateFlow()
+
     init {
         runCatching {
             controller.promptDelegate = object : WebExtensionController.PromptDelegate {
@@ -489,6 +492,25 @@ class ExtensionManager(
         ioScope.launch {
             val resolved = resolveAmoDownloadInfo(url.trim())
             installXpiFromUrl(resolved.url, forceThemeHint = forceThemeHint || resolved.isStaticTheme)
+        }
+    }
+
+    fun installStoreAddon(item: StoreExtensionItem) {
+        if (_installingSlugs.value.contains(item.slug)) return
+        ioScope.launch {
+            _installingSlugs.value = _installingSlugs.value + item.slug
+            try {
+                val targetInput = item.xpiUrl.ifBlank {
+                    "https://addons.mozilla.org/en-US/android/addon/${item.slug}/"
+                }
+                val resolved = resolveAmoDownloadInfo(targetInput)
+                withContext(Dispatchers.Main) {
+                    _statusMessage.value = "Installing ${item.name}…"
+                }
+                installXpiFromUrl(resolved.url, forceThemeHint = resolved.isStaticTheme)
+            } finally {
+                _installingSlugs.value = _installingSlugs.value - item.slug
+            }
         }
     }
 

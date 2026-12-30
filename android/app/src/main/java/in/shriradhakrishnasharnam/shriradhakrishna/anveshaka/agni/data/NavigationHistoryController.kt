@@ -29,7 +29,7 @@ data class TabNavState(
     val sessionCanGoForward: Boolean = false
 ) {
     val effectiveCanGoBack: Boolean
-        get() = isReaderMode || (!isShowingHome && (sessionCanGoBack || canReturnToHome))
+        get() = isReaderMode || !isShowingHome
 
     val effectiveCanGoForward: Boolean
         get() = if (isShowingHome) forwardResumeUrl != null else sessionCanGoForward
@@ -105,19 +105,18 @@ object NavigationHistoryController {
         if (state.sessionCanGoBack) {
             return state.copy(isCrashed = false) to NavAction.GoBackSession
         }
-        if (state.canReturnToHome) {
-            val remembered = state.currentUrl.takeUnless {
-                it.isBlank() || it == BrowserTabState.ABOUT_HOME
-            }
-            return state.copy(
-                currentUrl = BrowserTabState.ABOUT_HOME,
-                isShowingHome = true,
-                isReaderMode = false,
-                isCrashed = false,
-                forwardResumeUrl = remembered
-            ) to NavAction.ShowHome(remembered)
+        // Always step back to Home from the first webpage in a tab rather than exiting the browser.
+        val remembered = state.currentUrl.takeUnless {
+            it.isBlank() || it == BrowserTabState.ABOUT_HOME
         }
-        return state to NavAction.None
+        return state.copy(
+            currentUrl = BrowserTabState.ABOUT_HOME,
+            isShowingHome = true,
+            isReaderMode = false,
+            isCrashed = false,
+            canReturnToHome = false,
+            forwardResumeUrl = remembered
+        ) to NavAction.ShowHome(remembered)
     }
 
     fun resolveForward(state: TabNavState): Pair<TabNavState, NavAction> {

@@ -8,6 +8,7 @@
 
 package `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,7 @@ fun DeveloperSettingsScreen(
     onOpenInternalUrl: (String) -> Unit,
     onOpenDevTools: () -> Unit
 ) {
+    BackHandler(onBack = onBack)
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier
@@ -108,6 +110,7 @@ fun DeveloperSettingsScreen(
                                         else it.copy(
                                             developerModeEnabled = false,
                                             allowInternalUrls = false,
+                                            allowLocalXpiInstall = false,
                                             devtoolsMenuEnabled = false,
                                             remoteDebuggingEnabled = false
                                         )
@@ -121,6 +124,14 @@ fun DeveloperSettingsScreen(
                                 checked = settings.allowInternalUrls,
                                 enabled = settings.developerModeEnabled,
                                 onCheckedChange = { v -> onUpdateSettings { it.copy(allowInternalUrls = v) } }
+                            )
+                            HorizontalDivider()
+                            DevSwitchRow(
+                                title = stringResource(R.string.dev_allow_local_xpi),
+                                desc = stringResource(R.string.dev_allow_local_xpi_desc),
+                                checked = settings.allowLocalXpiInstall,
+                                enabled = settings.developerModeEnabled,
+                                onCheckedChange = { v -> onUpdateSettings { it.copy(allowLocalXpiInstall = v) } }
                             )
                             HorizontalDivider()
                             DevSwitchRow(

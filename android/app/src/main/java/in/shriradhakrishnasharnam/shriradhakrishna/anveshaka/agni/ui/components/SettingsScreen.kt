@@ -13,6 +13,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -160,6 +161,16 @@ fun SettingsScreen(
     var showProfileEditDialog by remember { mutableStateOf(false) }
     var profileDraft by remember(settings.profileName) { mutableStateOf(settings.profileName) }
     var infoDialogPair by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    BackHandler {
+        when {
+            infoDialogPair != null -> infoDialogPair = null
+            showProfileEditDialog -> showProfileEditDialog = false
+            showDeveloperScreen -> showDeveloperScreen = false
+            showAboutScreen -> showAboutScreen = false
+            else -> onBack()
+        }
+    }
 
     if (showDeveloperScreen) {
         DeveloperSettingsScreen(

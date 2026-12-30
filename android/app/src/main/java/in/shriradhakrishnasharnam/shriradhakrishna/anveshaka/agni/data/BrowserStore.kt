@@ -131,6 +131,7 @@ class BrowserStore(context: Context) {
             privateScreenshotBlock = prefs.getBoolean("private_screenshot_block", true),
             developerModeEnabled = devMaster,
             allowInternalUrls = devMaster && prefs.getBoolean("allow_internal_urls", false),
+            allowLocalXpiInstall = devMaster && prefs.getBoolean("allow_local_xpi_install", false),
             devtoolsMenuEnabled = devMaster && prefs.getBoolean("devtools_menu_enabled", false),
             customPrefsJson = prefs.getString("custom_prefs_json", "{}") ?: "{}",
             featureFlagsJson = prefs.getString("feature_flags_json", "{}") ?: "{}",
@@ -206,6 +207,7 @@ class BrowserStore(context: Context) {
             .putBoolean("private_screenshot_block", next.privateScreenshotBlock)
             .putBoolean("developer_mode_enabled", next.developerModeEnabled)
             .putBoolean("allow_internal_urls", next.developerModeEnabled && next.allowInternalUrls)
+            .putBoolean("allow_local_xpi_install", next.developerModeEnabled && next.allowLocalXpiInstall)
             .putBoolean("devtools_menu_enabled", next.developerModeEnabled && next.devtoolsMenuEnabled)
             .putString("custom_prefs_json", next.customPrefsJson)
             .putString("feature_flags_json", next.featureFlagsJson)
