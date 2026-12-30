@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
+  Copyright (C) 2026 Shriradhakrishnasharnam Informatics
+  Founder: B. R. Shriradhakrishnasharnam
+  SPDX-License-Identifier: AGPL-3.0-or-later
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -8,12 +14,12 @@
     <path android:pathData="M0,0H108V108H0Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:centerX="41.1"
-                android:centerY="28.5"
-                android:gradientRadius="90.7"
+                android:centerX="38.0"
+                android:centerY="27.4"
+                android:gradientRadius="92.8"
                 android:type="radial">
                 <item android:color="#FFD9531E" android:offset="0.0" />
-                <item android:color="#FF9E1B32" android:offset="0.55" />
+                <item android:color="#FF9E1B32" android:offset="0.50" />
                 <item android:color="#FF3D0A24" android:offset="1.0" />
             </gradient>
         </aapt:attr>

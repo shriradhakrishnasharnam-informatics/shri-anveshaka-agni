@@ -140,6 +140,7 @@ import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.Homepag
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.SitePermissionPrompt
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.TabManager
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.ThemeMode
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.ToolbarPosition
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.TrackingProtectionLevel
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.themes.AgniFirefoxTheme
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.themes.FirefoxThemeManager
@@ -502,6 +503,8 @@ fun BrowserScreen(
                 showSettingsScreen = false
                 tabManager.openDevTools()
             },
+            onExportBackup = onExportBookmarks,
+            onImportBackup = onImportBookmarks,
             onPickTabBarImage = onPickTabBarImage,
             onResetTabBarImage = onResetTabBarImage,
             onPickHomePhoto = onPickHomePhoto,
@@ -573,14 +576,16 @@ fun BrowserScreen(
                         )
                     }
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        TabletTabStrip(
-                            tabs = tabs,
-                            activeTabId = activeTabId,
-                            chrome = chrome,
-                            onSelect = { tabManager.switchToTab(it) },
-                            onClose = { tabManager.closeTab(it) },
-                            onNewTab = { tabManager.createTab(BrowserTabState.ABOUT_HOME, true) }
-                        )
+                        if (settings.tabletTabStripEnabled) {
+                            TabletTabStrip(
+                                tabs = tabs,
+                                activeTabId = activeTabId,
+                                chrome = chrome,
+                                onSelect = { tabManager.switchToTab(it) },
+                                onClose = { tabManager.closeTab(it) },
+                                onNewTab = { tabManager.createTab(BrowserTabState.ABOUT_HOME, true) }
+                            )
+                        }
                         ResponsiveTabletToolbar(
                             activeTab = activeTab,
                             currentUrl = activeUrlForBar,
@@ -616,6 +621,69 @@ fun BrowserScreen(
                         )
                     }
                 }
+            }
+
+            val phoneToolbarContent: @Composable () -> Unit = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth().background(chrome.toolbarBg).padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    AddressBarPill(
+                        tabKey = activeTab?.id,
+                        currentUrl = activeUrlForBar,
+                        isSecure = activeTab?.isSecure == true,
+                        isBookmarked = isBookmarked,
+                        isWebPage = isWebArticleCandidate,
+                        isReaderActive = readerArticle != null,
+                        showBookmarkInside = false,
+                        chrome = chrome,
+                        onSubmit = { query -> tabManager.loadInput(query) },
+                        onOpenSiteInfo = { showSiteInfo = true },
+                        onToggleReader = { tabManager.toggleReaderMode() },
+                        onToggleBookmark = {},
+                        modifier = Modifier.weight(1f)
+                    )
+                    AgniToolbarButton(
+                        icon = Icons.Rounded.VerifiedUser,
+                        contentDescription = stringResource(R.string.vpn_title),
+                        chrome = chrome,
+                        active = vpnActive,
+                        buttonSize = 36.dp,
+                        iconSize = 20.dp,
+                        onClick = { showVpnSheet = true }
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .border(
+                                width = 1.8.dp,
+                                brush = if (chrome.grayscale) SolidColor(chrome.iconTint) else AgniIconGradientBrush,
+                                shape = RoundedCornerShape(9.dp)
+                            )
+                            .clickable { showTabGrid = true }
+                    ) {
+                        Text(
+                            "${tabs.size}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = if (chrome.grayscale) chrome.iconTint else AgniGoldLight
+                        )
+                    }
+                    AgniToolbarButton(
+                        icon = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.more_options),
+                        chrome = chrome,
+                        buttonSize = 36.dp,
+                        iconSize = 20.dp,
+                        onClick = { showOverflow = true }
+                    )
+                }
+            }
+            if (!isTablet && settings.toolbarPosition == ToolbarPosition.TOP) {
+                phoneToolbarContent()
             }
 
             if (activeTab?.isLoading == true) {
@@ -779,64 +847,8 @@ fun BrowserScreen(
             }
 
             // Phone bottom address bar
-            if (!isTablet) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().background(chrome.toolbarBg).padding(horizontal = 8.dp, vertical = 6.dp)
-                ) {
-                    AddressBarPill(
-                        tabKey = activeTab?.id,
-                        currentUrl = activeUrlForBar,
-                        isSecure = activeTab?.isSecure == true,
-                        isBookmarked = isBookmarked,
-                        isWebPage = isWebArticleCandidate,
-                        isReaderActive = readerArticle != null,
-                        showBookmarkInside = false,
-                        chrome = chrome,
-                        onSubmit = { query -> tabManager.loadInput(query) },
-                        onOpenSiteInfo = { showSiteInfo = true },
-                        onToggleReader = { tabManager.toggleReaderMode() },
-                        onToggleBookmark = {},
-                        modifier = Modifier.weight(1f)
-                    )
-                    AgniToolbarButton(
-                        icon = Icons.Rounded.VerifiedUser,
-                        contentDescription = stringResource(R.string.vpn_title),
-                        chrome = chrome,
-                        active = vpnActive,
-                        buttonSize = 36.dp,
-                        iconSize = 20.dp,
-                        onClick = { showVpnSheet = true }
-                    )
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .border(
-                                width = 1.8.dp,
-                                brush = if (chrome.grayscale) SolidColor(chrome.iconTint) else AgniIconGradientBrush,
-                                shape = RoundedCornerShape(9.dp)
-                            )
-                            .clickable { showTabGrid = true }
-                    ) {
-                        Text(
-                            "${tabs.size}",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = if (chrome.grayscale) chrome.iconTint else AgniGoldLight
-                        )
-                    }
-                    AgniToolbarButton(
-                        icon = Icons.Rounded.MoreVert,
-                        contentDescription = stringResource(R.string.more_options),
-                        chrome = chrome,
-                        buttonSize = 36.dp,
-                        iconSize = 20.dp,
-                        onClick = { showOverflow = true }
-                    )
-                }
+            if (!isTablet && settings.toolbarPosition == ToolbarPosition.BOTTOM) {
+                phoneToolbarContent()
             }
         }
     }
@@ -861,17 +873,28 @@ fun BrowserScreen(
         )
     }
 
-    // Modern Expressive Overflow Menu Sheet
+    // Clean-room Material 3 Overflow Menu Sheet
     if (showOverflow) {
         OverflowMenuSheet(
             isWideScreen = isWideLandscape,
             activeTab = activeTab,
+            isBookmarked = isBookmarked,
+            profileName = settings.profileName,
             themeMode = settings.themeMode,
             grayscaleMode = settings.grayscaleMode,
             vpnBadgeText = vpnBadgeText,
             vpnActive = vpnActive,
             showDevTools = showDevToolsMenu,
             onDismiss = { showOverflow = false },
+            onBack = { tabManager.goBack() },
+            onForward = { tabManager.goForward() },
+            onReloadOrStop = { if (activeTab?.isLoading == true) tabManager.stop() else tabManager.reload() },
+            onBookmarkPage = {
+                activeTab?.let {
+                    if (store.isBookmarked(it.url)) bookmarks.firstOrNull { b -> b.url == it.url }?.let { b -> store.removeBookmark(b.id) }
+                    else { store.addBookmark(it.title, it.url); onToast(bookmarkSavedText) }
+                }
+            },
             onOpenHistory = { showHistory = true },
             onOpenBookmarks = { showBookmarks = true },
             onOpenDownloads = { showDownloads = true },
@@ -891,6 +914,7 @@ fun BrowserScreen(
             onOpenVpn = { showVpnSheet = true },
             onOpenExtensions = { tabManager.refreshExtensionsSafe(); extensionsInitialTab = 0; showExtensions = true },
             onOpenLocalBackup = { onExportBookmarks() },
+            onOpenImportBackup = { onImportBookmarks() },
             onOpenCustomizeHome = { showSettingsScreen = true },
             onOpenDevTools = { tabManager.openDevTools() },
             onCopyUrl = { activeTab?.url?.let(copyText) },
@@ -1702,15 +1726,25 @@ private fun ShriradhakrishnaHomeDashboard(
             }
         }
 
-        // Seamless blended Shriradhakrishna Sanctuary artwork (zero border, zero card clip, exact #fdf8f2 / #160e0a match!)
+        // Seamless transparent Shriradhakrishna Sanctuary artwork (zero border, zero card clip, radial aura fading into #fdf8f2 / #160e0a)
         val showArtwork = wallpaperMode != HomepageWallpaperMode.MINIMAL && !homePhotoDisabled
         if (showArtwork) {
             Spacer(Modifier.height(8.dp))
+            val auraCenter = when {
+                grayscale -> Color.Transparent
+                isDarkUi -> Color(0xFF593A1A).copy(alpha = 0.45f)
+                else -> Color(0xFFFFF1CC).copy(alpha = 0.72f)
+            }
             Box(
                 contentAlignment = Alignment.BottomCenter,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 780.dp)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(auraCenter, homeBg),
+                            radius = 720f
+                        )
+                    )
                     .combinedClickable(onClick = {}, onLongClick = onPickHomePhoto)
             ) {
                 if (wallpaperMode == HomepageWallpaperMode.CUSTOM && homePhotoBitmap != null) {
@@ -1719,18 +1753,29 @@ private fun ShriradhakrishnaHomeDashboard(
                         contentDescription = stringResource(R.string.home_photo_title),
                         contentScale = if (homePhotoScale == HomepagePhotoScale.FIT) ContentScale.Fit else ContentScale.Crop,
                         colorFilter = homePhotoFilter,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 780.dp)
                     )
                 } else {
-                    val blendedRes = if (isDarkUi) R.drawable.shriradhakrishna_dark else R.drawable.shriradhakrishna_light
                     Image(
-                        painter = painterResource(id = blendedRes),
+                        painter = painterResource(id = R.drawable.shriradhakrishna_transparent),
                         contentDescription = stringResource(R.string.home_photo_title),
                         contentScale = ContentScale.Fit,
                         colorFilter = homePhotoFilter,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 780.dp)
                     )
                 }
+                // Gentle bottom-edge alpha feather dissolving cleanly into homeBg
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, homeBg)
+                            )
+                        )
+                )
                 if (homePhotoDimAlpha > 0f) {
                     Box(modifier = Modifier.matchParentSize().background(Color.Black.copy(alpha = homePhotoDimAlpha)))
                 }

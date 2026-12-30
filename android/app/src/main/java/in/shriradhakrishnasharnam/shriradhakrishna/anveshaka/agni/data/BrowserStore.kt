@@ -111,6 +111,19 @@ class BrowserStore(context: Context) {
             homePhotoSyncGrayscale = prefs.getBoolean("home_photo_sync_gray", true),
             homePhotoDisabled = prefs.getBoolean("home_photo_disabled", false),
             autoCloseTabs = prefs.getString("auto_close_tabs", "never") ?: "never",
+            openOnHomepage = prefs.getBoolean("open_on_homepage", true),
+            profileName = prefs.getString("profile_name", "Local Offline Vault") ?: "Local Offline Vault",
+            toolbarPosition = ToolbarPosition.fromId(prefs.getString("toolbar_position", "bottom").orEmpty()),
+            tabletTabStripEnabled = prefs.getBoolean("tablet_tab_strip_enabled", true),
+            passwordsLocalEnabled = prefs.getBoolean("passwords_local_enabled", true),
+            accessibilityFontScalePercent = prefs.getInt("accessibility_font_scale", 100).coerceIn(80, 160),
+            notificationsAllowed = prefs.getBoolean("notifications_allowed", true),
+            openLinksInApps = OpenLinksInApps.fromId(prefs.getString("open_links_in_apps", "ask").orEmpty()),
+            downloadAskLocation = prefs.getBoolean("download_ask_location", false),
+            remoteImprovementsEnabled = false,
+            deleteOnQuitHistory = prefs.getBoolean("delete_on_quit_history", true),
+            deleteOnQuitCookies = prefs.getBoolean("delete_on_quit_cookies", true),
+            deleteOnQuitCache = prefs.getBoolean("delete_on_quit_cache", true),
             emailMasksEnabled = prefs.getBoolean("email_masks_enabled", false),
             paymentAutofillEnabled = prefs.getBoolean("payment_autofill_enabled", false),
             pageSummariesEnabled = prefs.getBoolean("page_summaries_enabled", false),
@@ -173,6 +186,19 @@ class BrowserStore(context: Context) {
             .putBoolean("home_photo_sync_gray", next.homePhotoSyncGrayscale)
             .putBoolean("home_photo_disabled", next.homePhotoDisabled)
             .putString("auto_close_tabs", next.autoCloseTabs)
+            .putBoolean("open_on_homepage", next.openOnHomepage)
+            .putString("profile_name", next.profileName.ifBlank { "Local Offline Vault" })
+            .putString("toolbar_position", next.toolbarPosition.id)
+            .putBoolean("tablet_tab_strip_enabled", next.tabletTabStripEnabled)
+            .putBoolean("passwords_local_enabled", next.passwordsLocalEnabled)
+            .putInt("accessibility_font_scale", next.accessibilityFontScalePercent.coerceIn(80, 160))
+            .putBoolean("notifications_allowed", next.notificationsAllowed)
+            .putString("open_links_in_apps", next.openLinksInApps.id)
+            .putBoolean("download_ask_location", next.downloadAskLocation)
+            .putBoolean("remote_improvements_enabled", false)
+            .putBoolean("delete_on_quit_history", next.deleteOnQuitHistory)
+            .putBoolean("delete_on_quit_cookies", next.deleteOnQuitCookies)
+            .putBoolean("delete_on_quit_cache", next.deleteOnQuitCache)
             .putBoolean("email_masks_enabled", next.emailMasksEnabled)
             .putBoolean("payment_autofill_enabled", next.paymentAutofillEnabled)
             .putBoolean("page_summaries_enabled", next.pageSummariesEnabled)
@@ -254,11 +280,11 @@ class BrowserStore(context: Context) {
                     url = "https://shriradhakrishnasharnam-informatics.github.io/"
                 ),
                 Bookmark(
-                    title = "Firefox Themes (Desktop AMO)",
+                    title = "WebExtension Themes (AMO)",
                     url = "https://addons.mozilla.org/en-US/firefox/themes/"
                 ),
                 Bookmark(
-                    title = "Firefox Add-ons (AMO)",
+                    title = "WebExtension Add-ons (AMO)",
                     url = "https://addons.mozilla.org/en-US/firefox/extensions/"
                 ),
                 Bookmark(
@@ -315,6 +341,21 @@ class BrowserStore(context: Context) {
         val root = JSONObject()
         root.put("app", "Shriradhakrishna Anveshaka Agni")
         root.put("exportedAt", System.currentTimeMillis())
+        val s = _settings.value
+        root.put(
+            "settings",
+            JSONObject()
+                .put("profileName", s.profileName)
+                .put("languageTag", s.languageTag)
+                .put("themeMode", s.themeMode.id)
+                .put("searchEngine", s.searchEngine.id)
+                .put("trackingProtection", s.trackingProtection.id)
+                .put("toolbarPosition", s.toolbarPosition.id)
+                .put("homepageWallpaperMode", s.homepageWallpaperMode.id)
+                .put("defaultZoomPercent", s.defaultZoomPercent)
+                .put("autoCloseTabs", s.autoCloseTabs)
+                .put("openLinksInApps", s.openLinksInApps.id)
+        )
         val arr = JSONArray()
         _bookmarks.value.forEach { b ->
             arr.put(
@@ -330,10 +371,29 @@ class BrowserStore(context: Context) {
     }
 
     fun importBookmarksJson(raw: String): Int {
+        val trimmed = raw.trim()
+        val rootObj = runCatching {
+            if (!trimmed.startsWith("[")) JSONObject(trimmed) else null
+        }.getOrNull()
+        rootObj?.optJSONObject("settings")?.let { so ->
+            updateSettings { cur ->
+                cur.copy(
+                    profileName = so.optString("profileName", cur.profileName).ifBlank { cur.profileName },
+                    languageTag = so.optString("languageTag", cur.languageTag).ifBlank { cur.languageTag },
+                    themeMode = ThemeMode.fromId(so.optString("themeMode", cur.themeMode.id)),
+                    searchEngine = SearchEngine.fromId(so.optString("searchEngine", cur.searchEngine.id)),
+                    trackingProtection = TrackingProtectionLevel.fromId(so.optString("trackingProtection", cur.trackingProtection.id)),
+                    toolbarPosition = ToolbarPosition.fromId(so.optString("toolbarPosition", cur.toolbarPosition.id)),
+                    homepageWallpaperMode = HomepageWallpaperMode.fromId(so.optString("homepageWallpaperMode", cur.homepageWallpaperMode.id)),
+                    defaultZoomPercent = so.optInt("defaultZoomPercent", cur.defaultZoomPercent).coerceIn(50, 300),
+                    autoCloseTabs = so.optString("autoCloseTabs", cur.autoCloseTabs).ifBlank { cur.autoCloseTabs },
+                    openLinksInApps = OpenLinksInApps.fromId(so.optString("openLinksInApps", cur.openLinksInApps.id))
+                )
+            }
+        }
         val arr = runCatching {
-            val trimmed = raw.trim()
             if (trimmed.startsWith("[")) JSONArray(trimmed)
-            else JSONObject(trimmed).getJSONArray("bookmarks")
+            else rootObj?.optJSONArray("bookmarks")
         }.getOrNull() ?: return 0
 
         val current = _bookmarks.value.toMutableList()

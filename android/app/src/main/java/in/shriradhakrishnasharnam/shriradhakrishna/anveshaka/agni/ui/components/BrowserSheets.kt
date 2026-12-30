@@ -581,7 +581,7 @@ fun ExtensionsSheet(
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
-                        stringResource(R.string.firefox_themes_compat_note),
+                        stringResource(R.string.extension_themes_compat_note),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -596,7 +596,7 @@ fun ExtensionsSheet(
                         }) {
                             Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.browse_firefox_themes))
+                            Text(stringResource(R.string.browse_extension_themes))
                         }
                         OutlinedButton(onClick = onPickLocalThemeXpi) {
                             Icon(Icons.Outlined.FileOpen, null, modifier = Modifier.size(18.dp))

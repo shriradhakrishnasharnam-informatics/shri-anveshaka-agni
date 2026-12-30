@@ -3,7 +3,7 @@
     <string name="app_name">श्रीराधाकृष्ण-अन्वेषक-अग्निः</string>
     <string name="brand_initiative">श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः</string>
     <string name="source_code_label">स्रोतसंकेतः (GNU AGPLv3)</string>
-    <string name="engine_badge">मोज़िला गेकोव्यू इत्यनेन सञ्चालितः</string>
+    <string name="engine_badge">गेकोव्यू-यन्त्रेण सञ्चालितः</string>
 
     <string name="search_or_enter_url">अन्विष्यतां वा जालपत्तनसंकेतः दीयताम्</string>
     <string name="new_tab">नूतनः पटः</string>
@@ -45,7 +45,7 @@
     <string name="open_options">विकल्पाः</string>
     <string name="permissions_audit_title">विस्तारानुमतीनां परीक्षणम्</string>
     <string name="permissions_audit_subtitle">अस्य विस्तारस्य संस्थापनात् पूर्वं अपेक्षिताः अनुमतीः परीक्षताम्।</string>
-    <string name="no_extensions_installed">अद्यापि कोऽपि फ़ायरफ़ॉक्स-विस्तारः न संस्थापितः। uBlock Origin, NoScript, Dark Reader वा अन्यं .xpi संकुलं संस्थापयतु।</string>
+    <string name="no_extensions_installed">अद्यापि कोऽपि जालविस्तारः न संस्थापितः। uBlock Origin, NoScript, Dark Reader वा अन्यं .xpi संकुलं संस्थापयतु।</string>
     <string name="built_in_agent">अन्तर्निहितः डेवटूल्स्-सहायकः</string>
     <string name="extension_installed_toast">विस्तारः संस्थापितः</string>
     <string name="extension_removed_toast">विस्तारः निष्कासितः</string>
@@ -125,7 +125,7 @@
     <string name="permission_generic">सुरक्षित-यन्त्र-प्रवेशः</string>
 
     <string name="quick_links">शीघ्रसंकेताः</string>
-    <string name="new_tab_subtitle">फ़ायरफ़ॉक्स .xpi विस्तारैः तथा यन्त्रस्थित-डेवटूल्स्-सहिता गोपनीयता-रक्षितः गेकोव्यू-अन्वेषकः</string>
+    <string name="new_tab_subtitle">.xpi जालविस्तारैः तथा यन्त्रस्थित-डेवटूल्स्-सहितः गोपनीयता-रक्षितः गेकोव्यू-अन्वेषकः</string>
     <string name="share_url">संविभजताम्</string>
     <string name="copy_url">संकेतं प्रतिलिखतु</string>
     <string name="copied_toast">क्लिपबोर्डे प्रतिलिखितम्</string>
@@ -182,15 +182,15 @@
     <string name="extensions_tab_label">विस्ताराः (.xpi)</string>
     <string name="themes_tab_label">वर्णयोजनाः</string>
     <string name="themes_and_tab_bar">वर्णयोजनाः पट-पट्टिका च</string>
-    <string name="browse_firefox_themes">फ़ायरफ़ॉक्स-वर्णयोजनाः अन्विष्यताम्</string>
+    <string name="browse_extension_themes">.xpi वर्णयोजनाः अन्विष्यताम्</string>
     <string name="install_theme_xpi">यन्त्रात् वर्णयोजनां (.xpi) संस्थापयतु</string>
     <string name="installed_themes">संस्थापिताः वर्णयोजनाः</string>
     <string name="reset_default_theme">मूल-श्रीराधाकृष्ण-अन्वेषक-अग्नि-वर्णयोजनां पुनःस्थापयतु</string>
     <string name="apply_theme">प्रयोजयतु</string>
     <string name="theme_active_badge">सक्रियम्</string>
-    <string name="no_themes_installed">अद्यापि कापि फ़ायरफ़ॉक्स-वर्णयोजना न संस्थापिता। AMO तः स्थिरां .xpi वर्णयोजनां अवतारयतु वा यन्त्रात् चिनुत।</string>
+    <string name="no_themes_installed">अद्यापि कापि वर्णयोजना न संस्थापिता। स्थिरां .xpi वर्णयोजनां अवतारयतु वा यन्त्रात् चिनुत।</string>
     <string name="tab_bar_overlay_dim">पट-पट्टिका-आवरण-छाया</string>
-    <string name="firefox_themes_compat_note">स्थिराः डेस्कटॉप्-फ़ायरफ़ॉक्स .xpi वर्णयोजनाः (manifest "theme") पट-पट्टिकां, उपकरण-पट्टिकां, URL-पेटिकां, स्थिति-पट्टिकां च रञ्जयन्ति। केवल-JS गतिशीलाः browser.theme.update() वर्णयोजनाः Android मध्ये सीमिताः सन्ति।</string>
+    <string name="extension_themes_compat_note">स्थिराः .xpi वर्णयोजनाः (manifest "theme") पट-पट्टिकां, उपकरण-पट्टिकां, URL-पेटिकां, स्थिति-पट्टिकां च रञ्जयन्ति। केवल-JS गतिशीलाः browser.theme.update() वर्णयोजनाः Android मध्ये सीमिताः सन्ति।</string>
     <string name="theme_applied_toast">वर्णयोजना प्रयुक्ता: %1$s</string>
     <string name="theme_install_failed">वर्णयोजना-संस्थापनं विफलम्: %1$s</string>
     <string name="theme_reset_done">मूल-श्रीराधाकृष्ण-अन्वेषक-अग्नि-वर्णयोजना पुनःस्थापिता</string>
@@ -200,12 +200,12 @@
     <string name="grayscale_short">धूसरवर्णः</string>
     <string name="eink_contrast_mode">अति-वैषम्य-ई-इंक-पठनप्रकारः</string>
     <string name="extensions_and_themes">विस्ताराः वर्णयोजनाश्च</string>
-    <string name="extensions_themes_subtitle">.xpi विस्तारान् डेस्कटॉप्-फ़ायरफ़ॉक्स-वर्णयोजनाश्च संस्थापयतु</string>
+    <string name="extensions_themes_subtitle">.xpi विस्तारान् स्थिराः वर्णयोजनाश्च संस्थापयतु</string>
     <string name="devtools_subtitle_short">Console • Elements • Network • Sources</string>
     <string name="settings_search_hint">विन्यासम् अन्विष्यताम्…</string>
     <string name="customize_homepage">गृहपृष्ठं संस्करोतु</string>
     <string name="show_quick_links">शीघ्रसंकेत-जालं दर्शयतु</string>
-    <string name="desktop_firefox_experience">डेस्कटॉप्-फ़ायरफ़ॉक्स-अनुभवः (वैश्विक-UA)</string>
+    <string name="desktop_browser_experience">डेस्कटॉप्-अन्वेषक-अनुभवः (वैश्विक-UA)</string>
     <string name="default_page_zoom">मूल-पृष्ठ-विवर्धनम्</string>
     <string name="force_enable_zoom">सर्वेषु पृष्ठेषु पिञ्च्-विवर्धनं सक्षमं करोतु</string>
     <string name="delete_on_quit">निर्गमनसमये अन्वेषणदत्तांशं मार्जयतु</string>
@@ -250,7 +250,7 @@
     <string name="vpn_open_orbot">Orbot उद्घाटयतु</string>
     <string name="vpn_wg_title">WireGuard विन्यासः समर्पणं च</string>
     <string name="vpn_wg_handoff_note">किमपि WireGuard .conf आयात्य सत्यापयतु तथा आधिकारिक-WireGuard-अनुप्रयोगे उद्घाटयतु।</string>
-    <string name="vpn_mozilla_honest_note">सूचना: Mozilla VPN निःशुल्कस्तराय आधिकारिक-फ़ायरफ़ॉक्स-FxA-टोकनं आवश्यकम्।</string>
+    <string name="vpn_external_honest_note">सूचना: अन्येभ्यः VPN-स्तरेभ्यः तेषां आधिकारिक-अनुप्रयोगः आवश्यकः। अत्र मानकं WireGuard .conf प्रयुज्यताम्।</string>
     <string name="vpn_import_conf">.conf आयातं करोतु</string>
     <string name="vpn_handoff_wireguard">WireGuard मध्ये उद्घाटयतु</string>
     <string name="vpn_proxy_title">स्वकीयः प्रॉक्सी (BYO Proxy)</string>
@@ -295,4 +295,74 @@
     <string name="site_permissions_summary">अनुमतयः वैश्विक-पृच्छा-नीतिम् अनुसरन्ति।</string>
     <string name="clear_site_data">कुकीज् जालपृष्ठदत्तांशं च मार्जयतु</string>
     <string name="ecosystem_strip_title">श्रीराधाकृष्ण-सॉफ्टवेयर-पारिस्थितिकी</string>
+
+    <string name="more_label">अन्य-उपकरणानि</string>
+    <string name="export_backup">JSON संरक्षणं निर्यातं करोतु</string>
+    <string name="import_backup">JSON संरक्षणं आयातं करोतु</string>
+    <string name="local_profile_header">स्थानीय-ऑफ़लाइन-कोशः</string>
+    <string name="local_profile_desc">स्थानीयरूपेण संरक्षणं निर्यातं च प्रबन्धयतु — कोऽपि क्लाउड-लेखा नास्ति</string>
+    <string name="local_profile_edit">परिचयनाम परिवर्तयतु</string>
+    <string name="local_profile_name_hint">स्थानीय-परिचयनाम</string>
+    <string name="tabs_section">पटाः</string>
+    <string name="tablet_tab_strip">टैबलेट्-पटपट्टिकां दर्शयतु</string>
+    <string name="homepage_section">गृहपृष्ठम्</string>
+    <string name="homepage_open_home">गृहपृष्ठे उद्घाटयतु</string>
+    <string name="homepage_open_last">अन्तिमपटे उद्घाटयतु</string>
+    <string name="customise_section">संस्करोतु</string>
+    <string name="toolbar_position_label">चलभाष-उपकरणपट्टिका-स्थानम्</string>
+    <string name="toolbar_top">उपरि</string>
+    <string name="toolbar_bottom">अधः</string>
+    <string name="passwords_local_desc">केवल-स्थानीय-कूटशब्द-स्वतःपूरणम् (कोऽपि क्लाउड-समन्वयः नास्ति)</string>
+    <string name="email_masks_desc">स्थानीय-गोपनीयता-उपनाम-सहायकः</string>
+    <string name="payment_autofill_desc">स्थानीय-स्वतःपूरणम् (मूलतः निष्क्रियम्)</string>
+    <string name="accessibility_section">सुगम्यता</string>
+    <string name="font_scale_label">अक्षरमानम्</string>
+    <string name="page_summaries_desc">ऑफ़लाइन-पठन-रूपरेखा-सहायकः (मूलतः निष्क्रियम्)</string>
+    <string name="ai_controls_desc">स्थानीय-AI-नियन्त्रणानि — मूलतः निष्क्रियाणि, शून्य-क्लाउड-अनुसरणम्</string>
+    <string name="set_default_browser">मूल-अन्वेषकरूपेण स्थापयतु</string>
+    <string name="set_default_browser_desc">Android मूल-अनुप्रयोग-चयनम् उद्घाटयतु</string>
+    <string name="private_browsing_section">वैयक्तिक-अन्वेषणम्</string>
+    <string name="https_only_desc">लभ्ये सति सर्वान् सम्पर्कान् HTTPS मध्ये उन्नयतु</string>
+    <string name="site_settings_label">जालपृष्ठ-विन्यासः</string>
+    <string name="site_settings_desc">चित्रग्राही, ध्वनिग्राही, स्थानं, क्लिपबोर्डः, ऑटोप्ले च अनुज्ञात् पूर्वं सर्वदा पृच्छन्ति।</string>
+    <string name="delete_browsing_data">अन्वेषणदत्तांशं मार्जयतु</string>
+    <string name="delete_browsing_data_desc">इतिवृत्तं, कुकीज्, कैश, जालपृष्ठसंचयः, अवतरण-इतिवृत्तं च</string>
+    <string name="delete_data_history">इतिवृत्तम्</string>
+    <string name="delete_data_cookies">कुकीज् जालपृष्ठदत्तांशश्च</string>
+    <string name="delete_data_cache">कैश</string>
+    <string name="notifications_label">सूचनाः</string>
+    <string name="notifications_desc">Android सूचना-मार्गाः प्रबन्धयतु</string>
+    <string name="data_collection_label">दत्तांश-संग्रहः</string>
+    <string name="data_collection_desc">शून्य-टेलीमेट्री-प्रतिज्ञा — उपयोग-दोष-अध्ययन-संग्रहः पूर्णतः निष्क्रियः अस्ति।</string>
+    <string name="open_links_in_apps">अनुप्रयोगेषु संकेतान् उद्घाटयतु</string>
+    <string name="open_links_ask">उद्घाटनात् पूर्वं पृच्छतु</string>
+    <string name="open_links_always">सर्वदा</string>
+    <string name="open_links_never">कदापि न</string>
+    <string name="download_settings_label">अवतरण-विन्यासः</string>
+    <string name="download_settings_desc">साक्षात् Android अवतरण-पुटके संरक्ष्यते</string>
+    <string name="download_ask_location">अवतरणात् पूर्वं पुष्टिं पृच्छतु</string>
+    <string name="labs_full_title">श्रीराधाकृष्ण-अन्वेषक-अग्नि-प्रयोगशाला</string>
+    <string name="labs_full_desc">प्रायोगिकाणि स्थानीय-UI तथा पठन-प्रकार-संशोधनानि।</string>
+    <string name="remote_improvements_label">दूरस्थ-संशोधनानि</string>
+    <string name="remote_improvements_desc">मूलतः पूर्णतः निष्क्रियम्। शून्य-दूरस्थ-प्रयोगाः।</string>
+    <string name="remote_debugging_usb_label">USB द्वारा दूरस्थ-दोषनिवारणम्</string>
+    <string name="about_title">परिचयः</string>
+    <string name="about_produced_by">श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स द्वारा निर्मितः</string>
+    <string name="about_founder">संस्थापकः: B. R. Shriradhakrishnasharnam</string>
+    <string name="about_android_os">प्रचालन-प्रणाली</string>
+    <string name="about_whats_new">नूतनं किम्</string>
+    <string name="about_support">सहाय्यम्</string>
+    <string name="about_privacy_notice">गोपनीयता-सूचना</string>
+    <string name="about_privacy_notice_body">श्रीराधाकृष्ण-अन्वेषक-अग्निः शून्यं टेलीमेट्री, शून्यं विज्ञापन-चिह्नं, शून्यं क्लाउड-विश्लेषणं च संगृह्णाति।</string>
+    <string name="about_know_rights">स्व-अधिकारान् जानीत</string>
+    <string name="about_know_rights_body">GNU AGPL-3.0-or-later अधीनं मुक्तं सॉफ्टवेयरम्: उपयोगे, अध्ययने, संशोधने, संविभागे च भवतः स्वतन्त्रता अस्ति।</string>
+    <string name="about_licensing">अनुज्ञप्ति-सूचना</string>
+    <string name="about_licensing_body">संकुलसंकेतः: GNU AGPL-3.0-or-later (वाणिज्यिक-अनुज्ञप्तिः अपि लभ्यते)।
+गेकोव्यू-यन्त्रम्: MPL-2.0।</string>
+    <string name="about_libraries">प्रयुक्ताः पुस्तकालयाः</string>
+    <string name="about_libraries_body">• GeckoView Runtime (MPL-2.0)
+• AndroidX / Jetpack Compose Material 3 (Apache-2.0)
+• Material Icons Extended (Apache-2.0)
+• KotlinX Coroutines (Apache-2.0)</string>
+    <string name="no_settings_match">कोऽपि अनुरूप-विन्यासः न लब्धः।</string>
 </resources>

@@ -3,7 +3,7 @@
     <string name="app_name">Shriradhakrishna Anveshaka Agni</string>
     <string name="brand_initiative">A Shriradhakrishnasharnam Informatics Initiative</string>
     <string name="source_code_label">Source Code (GNU AGPLv3)</string>
-    <string name="engine_badge">Powered by Mozilla GeckoView</string>
+    <string name="engine_badge">Powered by GeckoView Engine</string>
 
     <string name="search_or_enter_url">Search or enter web address</string>
     <string name="new_tab">New Tab</string>
@@ -45,7 +45,7 @@
     <string name="open_options">Options</string>
     <string name="permissions_audit_title">Review Extension Permissions</string>
     <string name="permissions_audit_subtitle">Inspect requested access before installing this add-on.</string>
-    <string name="no_extensions_installed">No Firefox extensions installed yet. Install uBlock Origin, NoScript, Dark Reader, or any .xpi package.</string>
+    <string name="no_extensions_installed">No WebExtensions installed yet. Install uBlock Origin, NoScript, Dark Reader, or any .xpi package.</string>
     <string name="built_in_agent">Built-in DevTools Agent</string>
     <string name="extension_installed_toast">Extension installed</string>
     <string name="extension_removed_toast">Extension removed</string>
@@ -125,7 +125,7 @@
     <string name="permission_generic">Protected Device Access</string>
 
     <string name="quick_links">Quick Links</string>
-    <string name="new_tab_subtitle">Privacy-hardened GeckoView browser with Firefox .xpi add-ons &amp; on-device DevTools</string>
+    <string name="new_tab_subtitle">Privacy-hardened GeckoView browser with .xpi WebExtensions &amp; on-device DevTools</string>
     <string name="share_url">Share</string>
     <string name="copy_url">Copy URL</string>
     <string name="copied_toast">Copied to clipboard</string>
@@ -182,15 +182,15 @@
     <string name="extensions_tab_label">Extensions (.xpi)</string>
     <string name="themes_tab_label">Themes</string>
     <string name="themes_and_tab_bar">Themes &amp; Tab Bar</string>
-    <string name="browse_firefox_themes">Browse Firefox Themes</string>
+    <string name="browse_extension_themes">Browse .xpi Themes</string>
     <string name="install_theme_xpi">Install Theme (.xpi) from Device</string>
     <string name="installed_themes">Installed Themes</string>
     <string name="reset_default_theme">Reset to Default Agni Theme</string>
     <string name="apply_theme">Apply</string>
     <string name="theme_active_badge">Active</string>
-    <string name="no_themes_installed">No Firefox themes installed yet. Download a static .xpi theme from AMO or pick one from your device.</string>
+    <string name="no_themes_installed">No themes installed yet. Download a static .xpi theme or pick one from your device.</string>
     <string name="tab_bar_overlay_dim">Tab Bar Overlay Dim</string>
-    <string name="firefox_themes_compat_note">Static desktop Firefox .xpi themes (manifest "theme") paint the native tab bar, toolbar, URL pill, and status bar. Dynamic JS-only browser.theme.update() themes have limited support on Android.</string>
+    <string name="extension_themes_compat_note">Static .xpi themes (manifest "theme") paint the native tab bar, toolbar, URL pill, and status bar. Dynamic JS-only browser.theme.update() themes have limited support on Android.</string>
     <string name="theme_applied_toast">Theme applied: %1$s</string>
     <string name="theme_install_failed">Theme install failed: %1$s</string>
     <string name="theme_reset_done">Reset to default Shriradhakrishna Anveshaka Agni theme</string>
@@ -200,12 +200,12 @@
     <string name="grayscale_short">Grayscale</string>
     <string name="eink_contrast_mode">Ultra-Contrast E-Ink Reading Preset</string>
     <string name="extensions_and_themes">Extensions &amp; Themes</string>
-    <string name="extensions_themes_subtitle">Install .xpi add-ons &amp; desktop Firefox themes</string>
+    <string name="extensions_themes_subtitle">Install .xpi add-ons &amp; static themes</string>
     <string name="devtools_subtitle_short">Console • Elements • Network • Sources</string>
     <string name="settings_search_hint">Search settings…</string>
     <string name="customize_homepage">Customize Homepage</string>
     <string name="show_quick_links">Show Quick Links Grid</string>
-    <string name="desktop_firefox_experience">Desktop Firefox Experience (Global Desktop UA)</string>
+    <string name="desktop_browser_experience">Desktop Browser Experience (Global Desktop UA)</string>
     <string name="default_page_zoom">Default Page Zoom</string>
     <string name="force_enable_zoom">Force Enable Pinch Zoom on All Sites</string>
     <string name="delete_on_quit">Delete Browsing Data on Quit</string>
@@ -241,7 +241,7 @@
     <string name="vpn_state_orbot_waiting">Waiting for Orbot (port 9050)</string>
     <string name="vpn_state_wireguard">WireGuard Config Ready (Handoff)</string>
     <string name="vpn_state_proxy">Protected via Proxy</string>
-    <string name="vpn_system_detected_note">External Android VPN tunnel detected (e.g. Proton/Mozilla/WireGuard).</string>
+    <string name="vpn_system_detected_note">External Android VPN tunnel detected (e.g. Proton/WireGuard/Orbot).</string>
     <string name="vpn_honest_subtitle">Off by default. Browser-only proxy via WebExtension or external WireGuard VPN.</string>
     <string name="vpn_free_card_title">Free Mode (Orbot / Tor + Encrypted DoH)</string>
     <string name="vpn_free_card_desc">Encrypted DoH hides DNS lookups only (not your IP). Start Orbot for free Tor IP routing via 127.0.0.1:9050.</string>
@@ -249,8 +249,8 @@
     <string name="vpn_orbot_not_installed">Orbot is not installed. Install Orbot (F-Droid) or Proton VPN Free below.</string>
     <string name="vpn_open_orbot">Open / Start Orbot</string>
     <string name="vpn_wg_title">WireGuard Config &amp; Handoff</string>
-    <string name="vpn_wg_handoff_note">Import &amp; validate any WireGuard .conf (Proton VPN, Mullvad, Mozilla VPN, IVPN, WARP) and hand off to the official WireGuard app.</string>
-    <string name="vpn_mozilla_honest_note">Note: Mozilla VPN free tier requires official Firefox + FxA private JWT tokens. Use a WireGuard .conf or official Mozilla VPN app here.</string>
+    <string name="vpn_wg_handoff_note">Import &amp; validate any WireGuard .conf (Proton VPN, Mullvad, IVPN, WARP) and hand off to the WireGuard app.</string>
+    <string name="vpn_external_honest_note">Note: Proprietary VPN tiers require official vendor apps and tokens. Use a standard WireGuard .conf or your preferred VPN app here.</string>
     <string name="vpn_import_conf">Import .conf</string>
     <string name="vpn_handoff_wireguard">Open in WireGuard</string>
     <string name="vpn_proxy_title">Bring-Your-Own Proxy</string>
@@ -295,4 +295,76 @@
     <string name="site_permissions_summary">Permissions follow global prompt policy (no silent camera/mic/location).</string>
     <string name="clear_site_data">Clear cookies &amp; site data</string>
     <string name="ecosystem_strip_title">Shriradhakrishna Software Ecosystem</string>
+
+    <string name="more_label">More tools</string>
+    <string name="export_backup">Export JSON Backup</string>
+    <string name="import_backup">Import JSON Backup</string>
+    <string name="local_profile_header">Local Offline Vault</string>
+    <string name="local_profile_desc">Manage what you back up and export locally — zero cloud account</string>
+    <string name="local_profile_edit">Edit Profile Name</string>
+    <string name="local_profile_name_hint">Local profile display name</string>
+    <string name="tabs_section">Tabs</string>
+    <string name="tablet_tab_strip">Show tablet tab strip</string>
+    <string name="homepage_section">Homepage</string>
+    <string name="homepage_open_home">Open on homepage</string>
+    <string name="homepage_open_last">Open on last tab</string>
+    <string name="customise_section">Customise</string>
+    <string name="toolbar_position_label">Phone Toolbar Position</string>
+    <string name="toolbar_top">Top</string>
+    <string name="toolbar_bottom">Bottom</string>
+    <string name="passwords_local_desc">Local-only password autofill preference (zero cloud sync)</string>
+    <string name="email_masks_desc">Local privacy alias helper — zero third-party upsell</string>
+    <string name="payment_autofill_desc">Local autofill preference (OFF by default)</string>
+    <string name="accessibility_section">Accessibility</string>
+    <string name="font_scale_label">Text scale</string>
+    <string name="page_summaries_desc">Offline Reader outline helper (OFF by default)</string>
+    <string name="ai_controls_desc">Local / BYO-endpoint controls — strictly OFF by default, zero cloud tracking</string>
+    <string name="set_default_browser">Set as default browser</string>
+    <string name="set_default_browser_desc">Open Android default apps selector</string>
+    <string name="private_browsing_section">Private browsing</string>
+    <string name="https_only_desc">Upgrade all connections to encrypted HTTPS when available</string>
+    <string name="site_settings_label">Site settings</string>
+    <string name="site_settings_desc">Camera, microphone, location, clipboard, and autoplay always ask before allowing. Zero silent permissions.</string>
+    <string name="delete_browsing_data">Delete browsing data</string>
+    <string name="delete_browsing_data_desc">History, cookies, cache, site storage, and downloads history</string>
+    <string name="delete_data_history">History</string>
+    <string name="delete_data_cookies">Cookies &amp; site data</string>
+    <string name="delete_data_cache">Cache</string>
+    <string name="notifications_label">Notifications</string>
+    <string name="notifications_desc">Manage Android notification channels and alerts</string>
+    <string name="data_collection_label">Data collection</string>
+    <string name="data_collection_desc">Zero telemetry pledge — usage, crash, and study collection are strictly OFF and never leave your device.</string>
+    <string name="open_links_in_apps">Open links in apps</string>
+    <string name="open_links_ask">Ask before opening</string>
+    <string name="open_links_always">Always</string>
+    <string name="open_links_never">Never</string>
+    <string name="download_settings_label">Download Settings</string>
+    <string name="download_settings_desc">Saves directly to Android Downloads folder</string>
+    <string name="download_ask_location">Confirm before starting downloads</string>
+    <string name="labs_full_title">Shriradhakrishna Anveshaka Agni Labs</string>
+    <string name="labs_full_desc">Experimental local UI and Reader Mode enhancements. Toggle Page Summaries and Local AI Controls under General, or unlock diagnostic flags in Developer Settings.</string>
+    <string name="remote_improvements_label">Remote improvements</string>
+    <string name="remote_improvements_desc">Strictly OFF by default. Zero remote experiments, telemetry studies, or background profiling.</string>
+    <string name="remote_debugging_usb_label">Remote debugging via USB</string>
+    <string name="about_title">About</string>
+    <string name="about_produced_by">Produced by Shriradhakrishnasharnam Informatics</string>
+    <string name="about_founder">Founder: B. R. Shriradhakrishnasharnam</string>
+    <string name="about_android_os">Operating System</string>
+    <string name="about_whats_new">What's new</string>
+    <string name="about_support">Support</string>
+    <string name="about_privacy_notice">Privacy notice</string>
+    <string name="about_privacy_notice_body">Shriradhakrishna Anveshaka Agni collects zero telemetry, zero advertising identifiers, and zero cloud analytics. Bookmarks, history, settings, and crash logs stay strictly on your device.</string>
+    <string name="about_know_rights">Know your rights</string>
+    <string name="about_know_rights_body">Free and open-source software under GNU AGPL-3.0-or-later: you have the freedom to run, inspect, modify, and share this browser under the license terms. Trademarks remain reserved under Section 7(e).</string>
+    <string name="about_licensing">Licensing information</string>
+    <string name="about_licensing_body">Application code: GNU AGPL-3.0-or-later (commercial dual-licensing available via Shriradhakrishnasharnam Informatics).
+Section 7(e) Trademark Reservation applies to official brand names and SVG emblems.
+Underlying GeckoView Engine: MPL-2.0.</string>
+    <string name="about_libraries">Libraries that we use</string>
+    <string name="about_libraries_body">• GeckoView Runtime (MPL-2.0)
+• AndroidX &amp; Jetpack Compose Material 3 (Apache-2.0)
+• Material Icons Extended (Apache-2.0)
+• KotlinX Coroutines (Apache-2.0)
+• Local on-device DevTools agent</string>
+    <string name="no_settings_match">No matching settings found.</string>
 </resources>

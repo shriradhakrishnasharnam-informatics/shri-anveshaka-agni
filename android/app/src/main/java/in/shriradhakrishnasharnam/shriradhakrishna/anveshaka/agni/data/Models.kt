@@ -83,11 +83,33 @@ enum class VpnMode(val id: String) {
 enum class VpnProviderPreset(val id: String, val label: String) {
     ORBOT("orbot", "Orbot (Tor)"),
     PROTON("proton", "Proton VPN"),
-    MOZILLA("mozilla", "Mozilla VPN"),
+    EXTERNAL_WG("external", "External VPN"),
     CUSTOM("custom", "Custom");
 
     companion object {
-        fun fromId(id: String): VpnProviderPreset = entries.firstOrNull { it.id == id } ?: ORBOT
+        fun fromId(id: String): VpnProviderPreset = when (id) {
+            "mozilla", "external" -> EXTERNAL_WG
+            else -> entries.firstOrNull { it.id == id } ?: ORBOT
+        }
+    }
+}
+
+enum class ToolbarPosition(val id: String) {
+    TOP("top"),
+    BOTTOM("bottom");
+
+    companion object {
+        fun fromId(id: String): ToolbarPosition = entries.firstOrNull { it.id == id } ?: BOTTOM
+    }
+}
+
+enum class OpenLinksInApps(val id: String) {
+    ASK("ask"),
+    ALWAYS("always"),
+    NEVER("never");
+
+    companion object {
+        fun fromId(id: String): OpenLinksInApps = entries.firstOrNull { it.id == id } ?: ASK
     }
 }
 
@@ -211,6 +233,19 @@ data class BrowserSettings(
     val homePhotoDisabled: Boolean = false,
     // General & Labs preferences
     val autoCloseTabs: String = "never",
+    val openOnHomepage: Boolean = true,
+    val profileName: String = "Local Offline Vault",
+    val toolbarPosition: ToolbarPosition = ToolbarPosition.BOTTOM,
+    val tabletTabStripEnabled: Boolean = true,
+    val passwordsLocalEnabled: Boolean = true,
+    val accessibilityFontScalePercent: Int = 100,
+    val notificationsAllowed: Boolean = true,
+    val openLinksInApps: OpenLinksInApps = OpenLinksInApps.ASK,
+    val downloadAskLocation: Boolean = false,
+    val remoteImprovementsEnabled: Boolean = false,
+    val deleteOnQuitHistory: Boolean = true,
+    val deleteOnQuitCookies: Boolean = true,
+    val deleteOnQuitCache: Boolean = true,
     val emailMasksEnabled: Boolean = false,
     val paymentAutofillEnabled: Boolean = false,
     val pageSummariesEnabled: Boolean = false,

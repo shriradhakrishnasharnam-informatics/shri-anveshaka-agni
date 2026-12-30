@@ -105,7 +105,6 @@ fun VpnSheet(
 
     val orbotInstalled = remember { vpnManager.isPackageInstalled(VpnPrivacyManager.PKG_ORBOT) }
     val protonInstalled = remember { vpnManager.isPackageInstalled(VpnPrivacyManager.PKG_PROTON_VPN) }
-    val mozillaInstalled = remember { vpnManager.isPackageInstalled(VpnPrivacyManager.PKG_MOZILLA_VPN) }
     val wgAppInstalled = remember { vpnManager.isPackageInstalled(VpnPrivacyManager.PKG_WIREGUARD) }
 
     val host = remember(activeUrl) {
@@ -278,8 +277,8 @@ fun VpnSheet(
                                     )
                                 }
                             }
-                            if (settings.vpnPreset == VpnProviderPreset.MOZILLA) {
-                                Text(stringResource(R.string.vpn_mozilla_honest_note), style = MaterialTheme.typography.labelMedium)
+                            if (settings.vpnPreset == VpnProviderPreset.EXTERNAL_WG) {
+                                Text(stringResource(R.string.vpn_external_honest_note), style = MaterialTheme.typography.labelMedium)
                             }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = onPickWireGuardConf) {
@@ -322,11 +321,6 @@ fun VpnSheet(
                                 } else {
                                     OutlinedButton(onClick = { onDismiss(); onOpenUrl(VpnPrivacyManager.URL_WIREGUARD_APP) }) {
                                         Text("Get WireGuard")
-                                    }
-                                }
-                                if (mozillaInstalled) {
-                                    TextButton(onClick = { vpnManager.launchApp(VpnPrivacyManager.PKG_MOZILLA_VPN) }) {
-                                        Text("Open Mozilla VPN")
                                     }
                                 }
                             }
