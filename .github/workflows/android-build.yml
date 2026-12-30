@@ -159,7 +159,7 @@ jobs:
           path: ${{ steps.artifacts.outputs.out_dir }}/*
 
       - name: Publish GitHub Release
-        if: ${{ inputs.publish_release != false && github.event_name != 'pull_request' }}
+        if: ${{ github.event_name != 'pull_request' && (github.event_name == 'push' || inputs.publish_release == true) }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.release_tag }}
@@ -174,7 +174,7 @@ jobs:
             - **License:** GNU AGPLv3 (Upstream Mozilla GeckoView: MPL-2.0)
             - **Verify Integrity:** Compare APK hash against attached `SHA256SUMS.txt`.
             - **Obtainium Auto-Updates:** Add `https://github.com/Shriradhakrishnasharnam-Informatics/shriradhakrishna-anveshaka-agni` in Obtainium.
-            - **Default Wallpaper:** Built-in serene Shriradhakrishna Anveshaka Agni wallpaper positioned cleanly below the AGPL license block (never obstructing the pinned Shriradhakrishna Sarvam portal).
+            - **Upgraded Icons & Seamless Artwork:** Pure-path lotus icons, 2-line launcher label, and seamless light (`#fdf8f2`) / dark (`#160e0a`) Shriradhakrishna artwork positioned cleanly below the AGPL license block.
 
             > A Shriradhakrishnasharnam Informatics Initiative | श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम | श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः
           files: |
