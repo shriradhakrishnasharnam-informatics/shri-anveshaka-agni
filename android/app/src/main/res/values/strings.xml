@@ -56,10 +56,10 @@
     <string name="devtools_dock_bottom">Dock Bottom</string>
     <string name="devtools_dock_side">Dock Side</string>
     <string name="devtools_back_to_page">Back to Page</string>
-    <string name="devtools_remote_debug">Firefox Remote Debugging (USB/Wi-Fi)</string>
-    <string name="devtools_remote_debug_desc">Enable GeckoView native remote debugging for desktop Firefox inspection.</string>
-    <string name="devtools_bridge_status">Local CDP Bridge</string>
-    <string name="devtools_assets_missing">Bundled Chrome DevTools Frontend assets are not present in this build. Built-in DevTools agent &amp; Firefox Remote Debugging remain active.</string>
+    <string name="devtools_remote_debug">GeckoView Remote Debugging (USB/Wi-Fi)</string>
+    <string name="devtools_remote_debug_desc">Enable GeckoView native remote debugging for desktop inspection.</string>
+    <string name="devtools_bridge_status">Shriradhakrishna DevTools Bridge</string>
+    <string name="devtools_assets_missing">Bundled DevTools Frontend assets are not present in this build. Built-in Shriradhakrishna DevTools agent &amp; Remote Debugging remain active.</string>
 
     <string name="session_purge">Session Purge</string>
     <string name="session_purge_desc">Close all tabs and wipe cookies, cache, history, DOM storage, and IndexedDB.</string>
@@ -155,7 +155,7 @@
     <string name="crash_log_copied">Crash log copied to clipboard</string>
     <string name="crash_log_saved">Crash log saved: %1$s</string>
     <string name="crash_log_save_failed">Could not save log: %1$s</string>
-    <string name="safe_mode_banner">Safe Mode active — extensions, CDP bridge &amp; custom themes paused</string>
+    <string name="safe_mode_banner">Safe Mode active — extensions, Shriradhakrishna DevTools &amp; custom themes paused</string>
     <string name="exit_safe_mode">Restart Normal</string>
 
     <string name="tab_crashed_title">This tab stopped unexpectedly</string>
@@ -257,4 +257,42 @@
     <string name="vpn_site_rule">Per-site rule</string>
     <string name="vpn_verify_ip">Verify Exit IP</string>
     <string name="vpn_check_now">Check Now</string>
+
+    <string name="launcher_app_name">Shriradhakrishna\nAnveshaka Agni</string>
+    <string name="general_section">General</string>
+    <string name="auto_close_tabs_label">Auto-close inactive tabs</string>
+    <string name="desktop_experience_label">Desktop Site Experience (Global Desktop UA)</string>
+    <string name="home_wallpaper_mode_label">Home Artwork Mode</string>
+    <string name="wallpaper_sanctuary">Shriradhakrishna Sanctuary (Default)</string>
+    <string name="wallpaper_minimal">Minimal Solid</string>
+    <string name="wallpaper_custom">Custom Image</string>
+    <string name="private_screenshot_block">Block screenshots in private/sensitive views</string>
+    <string name="email_masks_label">Email alias helper (local-only)</string>
+    <string name="payment_autofill_label">Payment autofill prompt</string>
+    <string name="agni_labs_title">Shriradhakrishna Agni Labs</string>
+    <string name="page_summaries_label">Experimental Page Summaries</string>
+    <string name="ai_controls_label">Local AI Controls</string>
+    <string name="developer_settings_title">Developer Settings</string>
+    <string name="dev_status_off">Off (default — safe mode)</string>
+    <string name="dev_status_enabled">Enabled</string>
+    <string name="dev_master_switch">Enable Developer Settings</string>
+    <string name="dev_master_desc">Unlocks internal agni:// pages, on-device DevTools, and USB/Wi-Fi remote debugging.</string>
+    <string name="dev_allow_internal_urls">Allow Internal URLs (agni:// &amp; about:config)</string>
+    <string name="dev_allow_internal_urls_desc">Permit opening agni://version, flags, config, support, networking, and memory.</string>
+    <string name="dev_show_devtools">On-Device Shriradhakrishna DevTools</string>
+    <string name="dev_show_devtools_desc">Show Shriradhakrishna DevTools in the overflow menu and toolbar.</string>
+    <string name="dev_internal_shortcuts">Internal Diagnostic Pages</string>
+    <string name="srk_devtools_title">Shriradhakrishna DevTools</string>
+    <string name="passwords_label">Passwords</string>
+    <string name="local_profile_backup">Local Profile &amp; Backup</string>
+    <string name="local_profile_backup_sub">Offline JSON export/import — zero cloud account</string>
+    <string name="quit_app">Quit Shriradhakrishna Anveshaka Agni</string>
+    <string name="site_info_title">Site Information</string>
+    <string name="site_connection_secure">Connection is secure (HTTPS / TLS)</string>
+    <string name="site_connection_not_secure">Connection is not secure</string>
+    <string name="certificate_details">Certificate Details</string>
+    <string name="certificate_unavailable">No TLS certificate available</string>
+    <string name="site_permissions_summary">Permissions follow global prompt policy (no silent camera/mic/location).</string>
+    <string name="clear_site_data">Clear cookies &amp; site data</string>
+    <string name="ecosystem_strip_title">Shriradhakrishna Software Ecosystem</string>
 </resources>

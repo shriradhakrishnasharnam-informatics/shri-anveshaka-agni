@@ -286,11 +286,28 @@ class ExtensionManager(
 
     fun installBuiltInDevToolsAgent(onReady: () -> Unit = {}) {
         val manifestOk = runCatching {
-            context.assets.open("extensions/shri-devtools-agent/manifest.json").use { true }
+            context.assets.open("extensions/shriradhakrishna-devtools-agent/manifest.json").use { true }
         }.getOrDefault(false)
         if (!manifestOk) {
             Log.w(TAG, "Built-in extension assets missing; skipping")
             return
+        }
+
+        // Remove legacy pre-rebrand extension ID silently if present so only one bridge runs.
+        runCatching {
+            controller.list().accept(
+                { list ->
+                    list.orEmpty()
+                        .filterNotNull()
+                        .filter { it.id == LEGACY_BUILT_IN_AGENT_ID }
+                        .forEach { oldExt ->
+                            runCatching {
+                                controller.uninstall(oldExt).accept({}, {})
+                            }
+                        }
+                },
+                {}
+            )
         }
 
         val attach: (WebExtension?) -> Unit = { ext ->
@@ -709,8 +726,9 @@ class ExtensionManager(
 
     companion object {
         private const val TAG = "AgniExtensionManager"
-        private const val BUILT_IN_AGENT_URI = "resource://android/assets/extensions/shri-devtools-agent/"
-        private const val BUILT_IN_AGENT_ID = "shri-devtools-agent@shriradhakrishnasharnam.in"
+        private const val BUILT_IN_AGENT_URI = "resource://android/assets/extensions/shriradhakrishna-devtools-agent/"
+        private const val BUILT_IN_AGENT_ID = "shriradhakrishna-devtools-agent@shriradhakrishnasharnam.in"
+        private const val LEGACY_BUILT_IN_AGENT_ID = "shri-devtools-agent@shriradhakrishnasharnam.in"
         const val NATIVE_APP_ID = "agni_devtools"
         private const val MAX_XPI_BYTES = 50L * 1024L * 1024L
     }

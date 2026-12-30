@@ -45,7 +45,7 @@
       sendToNative({
         type: "agent_ready",
         payload: {
-          version: "2.1.0",
+          version: "2.2.0",
           hasCdpBridge: true,
           hasProxyApi: Boolean(browser.proxy && browser.proxy.onRequest),
           hasTabsSetZoom: Boolean(browser.tabs && typeof browser.tabs.setZoom === "function"),

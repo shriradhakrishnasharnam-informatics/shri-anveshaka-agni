@@ -1,80 +1,40 @@
 #!/usr/bin/env python3
-"""Replaces the Shriradhakrishna Anveshaka Agni logo everywhere in the GeckoView Android repo:
-- Inline/embedded <svg> (HTML, Kotlin, Java, JS, XML) including base64/URL data URIs
-- Standalone .svg files
-- Android adaptive icons (drawable/ + mipmap-anydpi-v26/)
-- Legacy mipmap-* PNGs (via rsvg-convert if installed)
+# Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
+# Copyright (C) 2026 Shriradhakrishnasharnam Informatics
+# Founder: B. R. Shriradhakrishnasharnam
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Generates upgraded Shriradhakrishna Anveshaka Agni & Shriradhakrishna Anveshaka
+browser icons with pure <path>-outlined typography (zero <text> elements):
+  - Top line:    Shriradhakrishna
+  - Center:      Golden sacred Lotus emblem
+  - Bottom line: Anveshaka Agni (or Anveshaka)
+Fits comfortably inside the 66% Android adaptive icon safe zone.
 """
 
 import base64
 import pathlib
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import urllib.parse
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-APP_MAIN = REPO_ROOT / "android" / "app" / "src" / "main"
-RES_DIR = APP_MAIN / "res"
+try:
+    from fontTools.pens.svgPathPen import SVGPathPen
+    from fontTools.ttLib import TTFont
+except ImportError:
+    print("[icons] fontTools not installed; keeping committed pre-generated icons.")
+    sys.exit(0)
 
-SHRI_PATH = (
-    "M134.46808510638297 282.06382978723406 L116.0 263.0"
-    "Q126.42553191489361 257.93617021276594 139.68085106382978 250.63829787234042"
-    "Q152.93617021276594 243.3404255319149 165.14893617021278 235.29787234042556"
-    "Q149.95744680851064 226.06382978723406 140.27659574468083 214.29787234042556"
-    "Q130.59574468085106 202.53191489361703 130.59574468085106 188.82978723404256"
-    "Q130.59574468085106 174.82978723404256 141.02127659574467 164.55319148936172"
-    "Q151.4468085106383 154.27659574468086 168.4255319148936 154.27659574468086"
-    "Q181.82978723404256 154.27659574468086 193.8936170212766 161.1276595744681"
-    "Q205.95744680851064 167.97872340425533 213.40425531914894 179.14893617021278"
-    "Q220.85106382978722 190.31914893617022 220.85106382978722 203.72340425531917"
-    "Q220.85106382978722 213.55319148936172 216.08510638297872 222.19148936170214"
-    "Q211.31914893617022 230.82978723404256 202.68085106382978 238.5744680851064"
-    "Q215.7872340425532 242.74468085106383 229.63829787234044 245.27659574468086"
-    "Q243.48936170212767 247.8085106382979 256.0 249.29787234042556"
-    "L256.59574468085106 180.48936170212767H230.97872340425533"
-    "L220.85106382978722 161.12765957446808V158.14893617021278H306.3404255319149"
-    "L316.468085106383 177.51063829787236V180.48936170212767H281.6170212765958"
-    "L282.2127659574468 347.29787234042556H279.23404255319144"
-    "L255.40425531914894 331.8085106382979L256.0 270.44680851063833"
-    "L175.87234042553192 325.5531914893617L159.1914893617021 307.6808510638298"
-    "L230.68085106382978 260.9148936170213"
-    "Q220.5531914893617 258.531914893617 210.5744680851064 255.25531914893617"
-    "Q200.59574468085106 251.97872340425533 191.06382978723406 248.10638297872342"
-    "Q179.74468085106383 256.44680851063833 165.14893617021278 264.7872340425532"
-    "Q150.5531914893617 273.1276595744681 134.46808510638297 282.06382978723406Z"
-    "M176.17021276595744 227.55319148936172"
-    "Q186.8936170212766 219.8085106382979 193.74468085106383 211.76595744680853"
-    "Q200.59574468085106 203.72340425531917 200.59574468085106 193.59574468085108"
-    "Q200.59574468085106 184.6595744680851 194.63829787234042 179.29787234042556"
-    "Q188.68085106382978 173.93617021276597 179.14893617021278 173.93617021276597"
-    "Q169.02127659574467 173.93617021276597 161.12765957446808 180.63829787234044"
-    "Q153.2340425531915 187.34042553191492 153.2340425531915 197.76595744680853"
-    "Q153.2340425531915 207.0 159.63829787234044 214.29787234042553"
-    "Q166.04255319148936 221.59574468085106 176.17021276595744 227.55319148936172Z"
-    "M361.74468085106383 347.29787234042556H358.7659574468085"
-    "L334.93617021276594 331.8085106382979L336.1276595744681 180.48936170212767"
-    "H309.9148936170213L299.7872340425532 161.12765957446808V158.14893617021278"
-    "H338.2127659574468Q336.1276595744681 138.19148936170214 329.2765957446809 126.27659574468086"
-    "Q322.4255319148936 114.36170212765958 312.7446808510638 109.00000000000001"
-    "Q303.063829787234 103.63829787234044 292.63829787234044 103.63829787234044"
-    "Q278.93617021276594 103.63829787234044 271.48936170212767 110.93617021276597"
-    "Q264.04255319148933 118.2340425531915 264.04255319148933 129.55319148936172"
-    "Q264.04255319148933 137.29787234042556 268.2127659574468 146.53191489361703"
-    "L259.27659574468083 151.59574468085108"
-    "Q251.82978723404256 143.85106382978725 248.1063829787234 135.06382978723406"
-    "Q244.38297872340425 126.27659574468086 244.38297872340425 117.63829787234044"
-    "Q244.38297872340425 102.74468085106383 254.80851063829783 91.72340425531917"
-    "Q265.23404255319144 80.7021276595745 284.59574468085106 80.7021276595745"
-    "Q301.5744680851064 80.7021276595745 316.3191489361702 90.08510638297875"
-    "Q331.063829787234 99.468085106383 341.93617021276594 116.89361702127661"
-    "Q352.8085106382979 134.31914893617022 357.8723404255319 158.14893617021278"
-    "H385.8723404255319L396.0 177.51063829787236V180.48936170212767H361.1489361702128Z"
-)
+FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/noto/NotoSerifDisplay-Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSerif-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+]
 
-LOTUS_PATH = (
+# Exact full LOTUS_PATH from original update_agni_logo.py (all 5 petals preserved verbatim)
+FULL_LOTUS_PATH = (
     "M261.4,444.3L266.3,440.4L270.5,436.3L274.2,432.1L278.7,425.4L281.0,420.8"
     "L283.4,413.6L284.2,408.7L284.4,401.2L283.4,393.6L281.9,388.4L278.7,380.6"
     "L275.9,375.4L270.5,367.5L266.3,362.3L261.4,357.1L256.0,352.0L250.6,357.1"
@@ -107,50 +67,145 @@ LOTUS_PATH = (
     "L285.2,450.4L273.4,453.1Z"
 )
 
-INLINE_SVG = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Shriradhakrishna Anveshaka Agni">'
-    '<defs>'
-    '<radialGradient id="agniBg" gradientUnits="userSpaceOnUse" cx="180" cy="130" r="440">'
-    '<stop offset="0" stop-color="#D9531E"/>'
-    '<stop offset="0.5" stop-color="#9E1B32"/>'
-    '<stop offset="1" stop-color="#3D0A24"/>'
-    '</radialGradient>'
-    '<linearGradient id="agniGold" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="450">'
-    '<stop offset="0" stop-color="#FFF6D5"/>'
-    '<stop offset="1" stop-color="#F2C45A"/>'
-    '</linearGradient>'
-    '</defs>'
-    '<circle cx="256" cy="256" r="256" fill="url(#agniBg)"/>'
-    '<g transform="translate(256,256) scale(1.02) translate(-256,-265)" fill="url(#agniGold)">'
-    f'<path d="{SHRI_PATH}" stroke="url(#agniGold)" stroke-width="5"/>'
-    f'<path d="{LOTUS_PATH}" fill-rule="evenodd"/>'
-    '</g></svg>'
-)
+def find_font() -> pathlib.Path:
+    for c in FONT_CANDIDATES:
+        p = pathlib.Path(c)
+        if p.is_file():
+            return p
+    raise FileNotFoundError("No bold serif TTF font found for outlining icon text")
 
-STANDALONE_SVG = (
-    '<?xml version="1.0" encoding="UTF-8"?>\n'
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">\n'
-    '  <title>श्रीराधाकृष्ण अन्वेषक अग्नि · Shriradhakrishna Anveshaka Agni</title>\n'
-    '  <defs>\n'
-    '    <radialGradient id="bg" gradientUnits="userSpaceOnUse" cx="180" cy="130" r="440">\n'
-    '      <stop offset="0" stop-color="#D9531E"/>\n'
-    '      <stop offset="0.5" stop-color="#9E1B32"/>\n'
-    '      <stop offset="1" stop-color="#3D0A24"/>\n'
-    '    </radialGradient>\n'
-    '    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="450">\n'
-    '      <stop offset="0" stop-color="#FFF6D5"/>\n'
-    '      <stop offset="1" stop-color="#F2C45A"/>\n'
-    '    </linearGradient>\n'
-    '  </defs>\n'
-    '  <circle cx="256" cy="256" r="256" fill="url(#bg)"/>\n'
-    '  <g transform="translate(256,256) scale(1.02) translate(-256,-265)" fill="url(#gold)">\n'
-    f'    <path d="{SHRI_PATH}" stroke="url(#gold)" stroke-width="5"/>\n'
-    f'    <path d="{LOTUS_PATH}" fill-rule="evenodd"/>\n'
-    '  </g>\n'
-    '</svg>\n'
-)
 
-BG_XML = """<?xml version="1.0" encoding="utf-8"?>
+class _OffsetSVGPathPen(SVGPathPen):
+    def __init__(self, glyph_set, ox, oy, scale_x, scale_y):
+        super().__init__(glyph_set)
+        self.ox = ox
+        self.oy = oy
+        self.sx = scale_x
+        self.sy = scale_y
+
+    def _pt(self, p):
+        return (self.ox + p[0] * self.sx, self.oy - p[1] * self.sy)
+
+    def _moveTo(self, p0):
+        x, y = self._pt(p0)
+        self._commands.append(f"M{x:.1f},{y:.1f}")
+
+    def _lineTo(self, p1):
+        x, y = self._pt(p1)
+        self._commands.append(f"L{x:.1f},{y:.1f}")
+
+    def _qCurveToOne(self, p1, p2):
+        x1, y1 = self._pt(p1)
+        x2, y2 = self._pt(p2)
+        self._commands.append(f"Q{x1:.1f},{y1:.1f} {x2:.1f},{y2:.1f}")
+
+    def _curveToOne(self, p1, p2, p3):
+        x1, y1 = self._pt(p1)
+        x2, y2 = self._pt(p2)
+        x3, y3 = self._pt(p3)
+        self._commands.append(f"C{x1:.1f},{y1:.1f} {x2:.1f},{y2:.1f} {x3:.1f},{y3:.1f}")
+
+    def _closePath(self):
+        self._commands.append("Z")
+
+
+def text_to_path_d(font: TTFont, text: str, center_x: float, baseline_y: float, target_max_width: float, target_size_px: float, tracking_em: float = 0.015) -> str:
+    cmap = font.getBestCmap()
+    glyph_set = font.getGlyphSet()
+    hmtx = font["hmtx"].metrics
+    upm = font["head"].unitsPerEm
+    tracking = upm * tracking_em
+
+    # Compute advance width in font units
+    glyph_names = [cmap[ord(ch)] for ch in text]
+    total_units = sum(hmtx[gn][0] for gn in glyph_names) + tracking * max(0, len(glyph_names) - 1)
+    # Scale to fit target_max_width AND cap by target_size_px
+    scale = min(target_size_px / upm, target_max_width / max(total_units, 1.0))
+    rendered_w = total_units * scale
+    cursor_x = center_x - rendered_w / 2.0
+
+    chunks = []
+    for i, gn in enumerate(glyph_names):
+        g = glyph_set[gn]
+        pen = _OffsetSVGPathPen(glyph_set, cursor_x, baseline_y, scale, scale)
+        g.draw(pen)
+        d = pen.getCommands()
+        if d:
+            chunks.append(d)
+        cursor_x += (hmtx[gn][0] + tracking) * scale
+    return " ".join(chunks)
+
+
+def build_variant(
+    font: TTFont,
+    title: str,
+    bottom_text: str,
+    bg_stops: tuple[str, str, str],
+    out_repo: pathlib.Path,
+    is_agni: bool,
+):
+    c0, c1, c2 = bg_stops
+    # Typography laid out in 512x512 master canvas, comfortably inside central circle & safe zone!
+    top_d = text_to_path_d(font, "Shriradhakrishna", 256.0, 174.0, target_max_width=378.0, target_size_px=52.0, tracking_em=0.012)
+    bot_d = text_to_path_d(
+        font,
+        bottom_text,
+        256.0,
+        366.0,
+        target_max_width=364.0 if is_agni else 312.0,
+        target_size_px=50.0 if is_agni else 54.0,
+        tracking_em=0.018,
+    )
+    # Delicate horizontal golden ornamental divider lines with center diamond accents
+    # Lotus sits cleanly in the center y = 200..308 (centered at y=256!)
+    # Original FULL_LOTUS_PATH spans roughly x=120..392 (w=272, cx=256), y=352..455.5 (h=103.5, cy=403.75)
+    # Scale lotus slightly (0.86) and center at (256, 256) -> spans y=211..300!
+    lotus_transform_svg = "translate(256,256) scale(0.92) translate(-256,-403.8)"
+    divider_path = (
+        "M96,192 L416,192 "
+        "M96,314 L416,314"
+    )
+    diamond_path = (
+        "M256,186 L262,192 L256,198 L250,192 Z "
+        "M256,308 L262,314 L256,320 L250,314 Z"
+    )
+
+    standalone_svg = f"""<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>{title}</title>
+  <defs>
+    <radialGradient id="bg" gradientUnits="userSpaceOnUse" cx="195" cy="135" r="430">
+      <stop offset="0" stop-color="{c0}"/>
+      <stop offset="0.55" stop-color="{c1}"/>
+      <stop offset="1" stop-color="{c2}"/>
+    </radialGradient>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="120" x2="0" y2="390">
+      <stop offset="0" stop-color="#FFF8DC"/>
+      <stop offset="0.52" stop-color="#F7D374"/>
+      <stop offset="1" stop-color="#E6B242"/>
+    </linearGradient>
+    <linearGradient id="goldLine" gradientUnits="userSpaceOnUse" x1="90" y1="0" x2="422" y2="0">
+      <stop offset="0" stop-color="#F2C45A" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#FFF6D5" stop-opacity="0.82"/>
+      <stop offset="1" stop-color="#F2C45A" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="256" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="241" fill="none" stroke="url(#gold)" stroke-opacity="0.32" stroke-width="3"/>
+  <path d="{divider_path}" stroke="url(#goldLine)" stroke-width="2" fill="none"/>
+  <path d="{diamond_path}" fill="url(#gold)" opacity="0.85"/>
+  <path d="{top_d}" fill="url(#gold)"/>
+  <g transform="{lotus_transform_svg}" fill="url(#gold)">
+    <path d="{FULL_LOTUS_PATH}" fill-rule="evenodd"/>
+  </g>
+  <path d="{bot_d}" fill="url(#gold)"/>
+</svg>
+"""
+
+    inline_svg = re.sub(r"\s+", " ", standalone_svg.replace('<?xml version="1.0" encoding="UTF-8"?>', "")).strip()
+
+    # Android Adaptive Icon Background (108x108)
+    bg_xml = f"""<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -160,20 +215,39 @@ BG_XML = """<?xml version="1.0" encoding="utf-8"?>
     <path android:pathData="M0,0H108V108H0Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:centerX="37.97"
-                android:centerY="27.42"
-                android:gradientRadius="92.81"
+                android:centerX="41.1"
+                android:centerY="28.5"
+                android:gradientRadius="90.7"
                 android:type="radial">
-                <item android:color="#FFD9531E" android:offset="0.0" />
-                <item android:color="#FF9E1B32" android:offset="0.5" />
-                <item android:color="#FF3D0A24" android:offset="1.0" />
+                <item android:color="#FF{c0[1:]}" android:offset="0.0" />
+                <item android:color="#FF{c1[1:]}" android:offset="0.55" />
+                <item android:color="#FF{c2[1:]}" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
 </vector>
 """
 
-FG_XML = f"""<?xml version="1.0" encoding="utf-8"?>
+    # Foreground fits strictly inside 66% adaptive safe zone (71.28dp diameter on 108dp canvas -> scale = 70 / 512 = 0.1367)
+    fg_scale = 0.140
+    fg_tx = (108.0 - 512.0 * fg_scale) / 2.0
+    fg_ty = (108.0 - 512.0 * fg_scale) / 2.0
+
+    def grad_fill_attr():
+        return """<aapt:attr name="android:fillColor">
+                <gradient
+                    android:startX="0"
+                    android:startY="120"
+                    android:endX="0"
+                    android:endY="390"
+                    android:type="linear">
+                    <item android:color="#FFFFF8DC" android:offset="0.0" />
+                    <item android:color="#FFF7D374" android:offset="0.52" />
+                    <item android:color="#FFE6B242" android:offset="1.0" />
+                </gradient>
+            </aapt:attr>"""
+
+    fg_xml = f"""<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
@@ -181,88 +255,62 @@ FG_XML = f"""<?xml version="1.0" encoding="utf-8"?>
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:scaleX="0.148"
-        android:scaleY="0.148"
-        android:translateX="16.112"
-        android:translateY="14.780">
-        <path
-            android:pathData="{SHRI_PATH}"
-            android:strokeWidth="5">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="0"
-                    android:startY="80"
-                    android:endX="0"
-                    android:endY="450"
-                    android:type="linear">
-                    <item android:color="#FFFFF6D5" android:offset="0.0" />
-                    <item android:color="#FFF2C45A" android:offset="1.0" />
-                </gradient>
-            </aapt:attr>
-            <aapt:attr name="android:strokeColor">
-                <gradient
-                    android:startX="0"
-                    android:startY="80"
-                    android:endX="0"
-                    android:endY="450"
-                    android:type="linear">
-                    <item android:color="#FFFFF6D5" android:offset="0.0" />
-                    <item android:color="#FFF2C45A" android:offset="1.0" />
-                </gradient>
-            </aapt:attr>
+        android:scaleX="{fg_scale:.5f}"
+        android:scaleY="{fg_scale:.5f}"
+        android:translateX="{fg_tx:.4f}"
+        android:translateY="{fg_ty:.4f}">
+        <path android:pathData="{divider_path}" android:strokeColor="#B8F7D374" android:strokeWidth="2.4" />
+        <path android:pathData="{diamond_path}">
+            {grad_fill_attr()}
         </path>
-        <path
-            android:fillType="evenOdd"
-            android:pathData="{LOTUS_PATH}">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="0"
-                    android:startY="80"
-                    android:endX="0"
-                    android:endY="450"
-                    android:type="linear">
-                    <item android:color="#FFFFF6D5" android:offset="0.0" />
-                    <item android:color="#FFF2C45A" android:offset="1.0" />
-                </gradient>
-            </aapt:attr>
+        <path android:pathData="{top_d}">
+            {grad_fill_attr()}
+        </path>
+        <group
+            android:translateX="256"
+            android:translateY="256">
+            <group android:scaleX="0.92" android:scaleY="0.92">
+                <group android:translateX="-256" android:translateY="-403.8">
+                    <path android:fillType="evenOdd" android:pathData="{FULL_LOTUS_PATH}">
+                        {grad_fill_attr()}
+                    </path>
+                </group>
+            </group>
+        </group>
+        <path android:pathData="{bot_d}">
+            {grad_fill_attr()}
         </path>
     </group>
 </vector>
 """
 
-MONO_XML = f"""<?xml version="1.0" encoding="utf-8"?>
+    mono_xml = f"""<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:scaleX="0.148"
-        android:scaleY="0.148"
-        android:translateX="16.112"
-        android:translateY="14.780">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="5"
-            android:pathData="{SHRI_PATH}" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="{LOTUS_PATH}" />
+        android:scaleX="{fg_scale:.5f}"
+        android:scaleY="{fg_scale:.5f}"
+        android:translateX="{fg_tx:.4f}"
+        android:translateY="{fg_ty:.4f}">
+        <path android:pathData="{divider_path}" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="{diamond_path}" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="{top_d}" />
+        <group android:translateX="256" android:translateY="256">
+            <group android:scaleX="0.92" android:scaleY="0.92">
+                <group android:translateX="-256" android:translateY="-403.8">
+                    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="{FULL_LOTUS_PATH}" />
+                </group>
+            </group>
+        </group>
+        <path android:fillColor="#FFFFFFFF" android:pathData="{bot_d}" />
     </group>
 </vector>
 """
 
-ADAPTIVE_XML = """<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
-</adaptive-icon>
-"""
-
-IN_APP_DRAWABLE_XML = f"""<?xml version="1.0" encoding="utf-8"?>
+    in_app_xml = f"""<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="128dp"
@@ -272,215 +320,138 @@ IN_APP_DRAWABLE_XML = f"""<?xml version="1.0" encoding="utf-8"?>
     <path android:pathData="M256,0 A256,256 0 1,0 256,512 A256,256 0 1,0 256,0 Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:centerX="180"
-                android:centerY="130"
-                android:gradientRadius="440"
+                android:centerX="195"
+                android:centerY="135"
+                android:gradientRadius="430"
                 android:type="radial">
-                <item android:color="#FFD9531E" android:offset="0.0" />
-                <item android:color="#FF9E1B32" android:offset="0.5" />
-                <item android:color="#FF3D0A24" android:offset="1.0" />
+                <item android:color="#FF{c0[1:]}" android:offset="0.0" />
+                <item android:color="#FF{c1[1:]}" android:offset="0.55" />
+                <item android:color="#FF{c2[1:]}" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <group
-        android:scaleX="1.02"
-        android:scaleY="1.02"
-        android:translateX="-5.12"
-        android:translateY="-14.30">
-        <path
-            android:pathData="{SHRI_PATH}"
-            android:strokeWidth="5">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="0"
-                    android:startY="80"
-                    android:endX="0"
-                    android:endY="450"
-                    android:type="linear">
-                    <item android:color="#FFFFF6D5" android:offset="0.0" />
-                    <item android:color="#FFF2C45A" android:offset="1.0" />
-                </gradient>
-            </aapt:attr>
-            <aapt:attr name="android:strokeColor">
-                <gradient
-                    android:startX="0"
-                    android:startY="80"
-                    android:endX="0"
-                    android:endY="450"
-                    android:type="linear">
-                    <item android:color="#FFFFF6D5" android:offset="0.0" />
-                    <item android:color="#FFF2C45A" android:offset="1.0" />
-                </gradient>
-            </aapt:attr>
-        </path>
-        <path
-            android:fillType="evenOdd"
-            android:pathData="{LOTUS_PATH}">
-            <aapt:attr name="android:fillColor">
-                <gradient
-                    android:startX="0"
-                    android:startY="80"
-                    android:endX="0"
-                    android:endY="450"
-                    android:type="linear">
-                    <item android:color="#FFFFF6D5" android:offset="0.0" />
-                    <item android:color="#FFF2C45A" android:offset="1.0" />
-                </gradient>
-            </aapt:attr>
-        </path>
+    <path android:pathData="M256,15 A241,241 0 1,0 256,497 A241,241 0 1,0 256,15 Z" android:strokeColor="#52F7D374" android:strokeWidth="3" />
+    <path android:pathData="{divider_path}" android:strokeColor="#B8F7D374" android:strokeWidth="2" />
+    <path android:pathData="{diamond_path}">
+        {grad_fill_attr()}
+    </path>
+    <path android:pathData="{top_d}">
+        {grad_fill_attr()}
+    </path>
+    <group android:translateX="256" android:translateY="256">
+        <group android:scaleX="0.92" android:scaleY="0.92">
+            <group android:translateX="-256" android:translateY="-403.8">
+                <path android:fillType="evenOdd" android:pathData="{FULL_LOTUS_PATH}">
+                    {grad_fill_attr()}
+                </path>
+            </group>
+        </group>
     </group>
+    <path android:pathData="{bot_d}">
+        {grad_fill_attr()}
+    </path>
 </vector>
 """
 
+    adaptive_xml = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>
+"""
 
-def write_file(path: pathlib.Path, content: str):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
-    print(f"[written] {path.relative_to(REPO_ROOT)}")
-
-
-def update_android_resources():
-    if not RES_DIR.is_dir():
-        print(f"[warn] Android res dir not found at {RES_DIR}")
-        return
-
-    write_file(RES_DIR / "drawable" / "ic_launcher_background.xml", BG_XML)
-    write_file(RES_DIR / "drawable" / "ic_launcher_foreground.xml", FG_XML)
-    write_file(RES_DIR / "drawable" / "ic_launcher_monochrome.xml", MONO_XML)
-    write_file(RES_DIR / "drawable" / "ic_shri_agni_logo.xml", IN_APP_DRAWABLE_XML)
-    write_file(RES_DIR / "mipmap-anydpi-v26" / "ic_launcher.xml", ADAPTIVE_XML)
-    write_file(RES_DIR / "mipmap-anydpi-v26" / "ic_launcher_round.xml", ADAPTIVE_XML)
-
-    # Also overwrite any existing drawable/ic_launcher_background|foreground in drawable-v24 etc.
-    for p in RES_DIR.glob("drawable-*/ic_launcher_background.xml"):
-        write_file(p, BG_XML)
-    for p in RES_DIR.glob("drawable-*/ic_launcher_foreground.xml"):
-        write_file(p, FG_XML)
-
-    # Save master SVG in repo assets
-    master_svg = REPO_ROOT / "assets" / "icons" / "shriradhakrishna-anveshaka-agni-icon.svg"
-    write_file(master_svg, STANDALONE_SVG)
-
-    # Re-render any existing PNG launcher/logo files in res/mipmap-* or res/drawable-*
     rsvg = shutil.which("rsvg-convert")
-    pngs = list(RES_DIR.glob("mipmap-*/ic_launcher*.png")) + list(RES_DIR.glob("drawable-*/ic_launcher*.png"))
-    if pngs:
+
+    def render_png(svg_file: pathlib.Path, out_png: pathlib.Path, size: int):
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run([rsvg, "-w", str(size), "-h", str(size), "-o", str(out_png), str(svg_file)], check=True)
+
+    icons_dir = out_repo / "assets" / "icons"
+    icons_dir.mkdir(parents=True, exist_ok=True)
+    if is_agni:
+        master_svg = icons_dir / "shriradhakrishna-anveshaka-agni-icon.svg"
+    else:
+        master_svg = icons_dir / "shriradhakrishna-anveshaka-icon.svg"
+    master_svg.write_text(standalone_svg, encoding="utf-8")
+
+    # Docs/Web icons
+    if rsvg:
+        render_png(master_svg, icons_dir / "icon-192.png", 192)
+        render_png(master_svg, icons_dir / "icon-512.png", 512)
+        render_png(master_svg, icons_dir / "apple-touch-icon.png", 180)
+        docs_dir = out_repo / "docs"
+        if docs_dir.is_dir():
+            (docs_dir / "favicon.svg").write_text(standalone_svg, encoding="utf-8")
+            render_png(master_svg, docs_dir / "icon-192.png", 192)
+            render_png(master_svg, docs_dir / "icon-512.png", 512)
+            render_png(master_svg, docs_dir / "apple-touch-icon.png", 180)
+
+    if is_agni:
+        res_dir = out_repo / "android/app/src/main/res"
+        (res_dir / "drawable/ic_launcher_background.xml").write_text(bg_xml, encoding="utf-8")
+        (res_dir / "drawable/ic_launcher_foreground.xml").write_text(fg_xml, encoding="utf-8")
+        (res_dir / "drawable/ic_launcher_monochrome.xml").write_text(mono_xml, encoding="utf-8")
+        (res_dir / "drawable/ic_shriradhakrishna_agni_logo.xml").write_text(in_app_xml, encoding="utf-8")
+        old_logo = res_dir / "drawable/ic_shri_agni_logo.xml"
+        if old_logo.exists():
+            old_logo.unlink()
+        (res_dir / "mipmap-anydpi-v26").mkdir(parents=True, exist_ok=True)
+        (res_dir / "mipmap-anydpi-v26/ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
+        (res_dir / "mipmap-anydpi-v26/ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
+
+        # Generate ALL density PNGs (mdpi..xxxhdpi) & remove stale .webp duplicates
+        densities = [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]
         if rsvg:
-            for png in pngs:
-                data = png.read_bytes()
-                if len(data) >= 24 and data[:8] == b"\x89PNG\r\n\x1a\n":
-                    w, h = struct.unpack(">II", data[16:24])
-                    if w > 0 and h > 0:
-                        subprocess.run([rsvg, "-w", str(w), "-h", str(h), "-o", str(png), str(master_svg)], check=True)
-                        print(f"[rendered] {png.relative_to(REPO_ROOT)} ({w}x{h})")
-        else:
-            print("[warn] Found legacy PNG icons but rsvg-convert is not installed. Run: pkg install librsvg")
+            for d, px in densities:
+                md = res_dir / f"mipmap-{d}"
+                md.mkdir(parents=True, exist_ok=True)
+                for stale in md.glob("ic_launcher*.webp"):
+                    stale.unlink()
+                render_png(master_svg, md / "ic_launcher.png", px)
+                render_png(master_svg, md / "ic_launcher_round.png", px)
+    else:
+        # Chromium repo adaptive icon XMLs in assets/icons/
+        (icons_dir / "ic_launcher_background.xml").write_text(bg_xml, encoding="utf-8")
+        (icons_dir / "ic_launcher_foreground.xml").write_text(fg_xml, encoding="utf-8")
+        (icons_dir / "ic_launcher_monochrome.xml").write_text(mono_xml, encoding="utf-8")
+        (icons_dir / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
+        (icons_dir / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
+        # Remove obsolete shri-anveshaka-icon.svg if present
+        old_svg = icons_dir / "shri-anveshaka-icon.svg"
+        if old_svg.exists():
+            old_svg.unlink()
 
-    # Inspect AndroidManifest.xml so you can verify exact android:icon name
-    manifest = APP_MAIN / "AndroidManifest.xml"
-    if manifest.is_file():
-        m_text = manifest.read_text(encoding="utf-8", errors="ignore")
-        icons = re.findall(r'android:(?:round)?[Ii]con="([^"]+)"', m_text)
-        print(f"[manifest] Declared icons: {icons}")
+    print(f"[icons] Generated upgraded pure-<path> icons for {out_repo.name} -> {master_svg.name}")
+    return master_svg, standalone_svg
 
 
-def replace_old_svgs_everywhere():
-    # Markers from the old square Shri icon (and its gradient/text)
-    old_markers = ("shriBg", "#FF8F00", "#D84315", "#880E4F", "softGlow")
-    skip_dirs = {".git", "build", ".gradle", "node_modules"}
-    text_exts = {".svg", ".html", ".htm", ".kt", ".java", ".js", ".css", ".xml", ".md"}
+def main():
+    font_path = find_font()
+    print(f"[icons] Using font: {font_path}")
+    font = TTFont(str(font_path))
 
-    svg_block_re = re.compile(r"<svg\b[^>]*>.*?</svg>", re.DOTALL | re.IGNORECASE)
-    escaped_svg_re = re.compile(r"<svg\\b.*?/svg>", re.DOTALL | re.IGNORECASE)
-    b64_uri_re = re.compile(r"data:image/svg\+xml;base64,([A-Za-z0-9+/=]+)")
-    url_uri_re = re.compile(r"data:image/svg\+xml,(?:utf8,)?([^\"'\\)\s]+)")
-
-    new_b64 = "data:image/svg+xml;base64," + base64.b64encode(INLINE_SVG.encode("utf-8")).decode("ascii")
-    new_urlencoded = "data:image/svg+xml," + urllib.parse.quote(INLINE_SVG, safe="")
-
-    updated_count = 0
-    for path in REPO_ROOT.rglob("*"):
-        if not path.is_file() or any(part in skip_dirs for part in path.parts):
-            continue
-        if path.resolve() == pathlib.Path(__file__).resolve():
-            continue
-        if path.suffix.lower() not in text_exts:
-            continue
-
-        orig = path.read_text(encoding="utf-8", errors="ignore")
-        text = orig
-
-        # 1. Standalone .svg file matching old icon (never overwrite org logo or wordmark logos!)
-        if path.suffix.lower() == ".svg":
-            lname = path.name.lower()
-            if "informatics-logo" in lname or lname.endswith("-logo.svg"):
-                continue
-            if any(m in text for m in old_markers):
-                if text != STANDALONE_SVG:
-                    path.write_text(STANDALONE_SVG, encoding="utf-8")
-                    print(f"[replaced svg] {path.relative_to(REPO_ROOT)}")
-                    updated_count += 1
-            continue
-
-        # 2. Inline <svg>...</svg> in HTML / Kotlin raw strings / JS / MD
-        def repl_svg(match: re.Match) -> str:
-            block = match.group(0)
-            if any(m in block for m in old_markers) or ("श्री" in block and "<text" in block):
-                # Preserve existing class / width / height attributes from the original <svg> tag
-                open_tag = block.split(">", 1)[0]
-                extra_attrs = []
-                for attr in ("class", "id", "width", "height", "style"):
-                    m = re.search(rf'\b{attr}\s*=\s*"([^"]*)"', open_tag)
-                    if m:
-                        extra_attrs.append(f'{attr}="{m.group(1)}"')
-                if extra_attrs:
-                    return INLINE_SVG.replace(
-                        "<svg ", f"<svg {' '.join(extra_attrs)} ", 1
-                    )
-                return INLINE_SVG
-            return block
-
-        text = svg_block_re.sub(repl_svg, text)
-
-        # 3. Escaped inline SVG inside Kotlin/Java string literals (\"shriBg\")
-        if '\\"shriBg\\"' in text:
-            escaped_new = INLINE_SVG.replace('"', '\\"')
-            text = re.sub(
-                r'<svg\b[^>]*\\"shriBg\\".*?</svg>',
-                lambda _: escaped_new,
-                text,
-                flags=re.DOTALL | re.IGNORECASE,
-            )
-
-        # 4. Base64 data:image/svg+xml URIs
-        def repl_b64(match: re.Match) -> str:
-            try:
-                decoded = base64.b64decode(match.group(1)).decode("utf-8", errors="ignore")
-                if any(m in decoded for m in old_markers) or ("श्री" in decoded and "<text" in decoded):
-                    return new_b64
-            except Exception:
-                pass
-            return match.group(0)
-
-        text = b64_uri_re.sub(repl_b64, text)
-
-        # 5. URL-encoded data:image/svg+xml URIs
-        def repl_url(match: re.Match) -> str:
-            decoded = urllib.parse.unquote(match.group(1))
-            if any(m in decoded for m in old_markers) or ("श्री" in decoded and "<text" in decoded):
-                return new_urlencoded
-            return match.group(0)
-
-        text = url_uri_re.sub(repl_url, text)
-
-        if text != orig:
-            path.write_text(text, encoding="utf-8")
-            print(f"[updated in-app logo] {path.relative_to(REPO_ROOT)}")
-            updated_count += 1
-
-    print(f"Done. Updated {updated_count} SVG / in-app file(s).")
+    repo_root = pathlib.Path(__file__).resolve().parent.parent
+    mode = sys.argv[1] if len(sys.argv) > 1 else "agni"
+    if mode == "agni":
+        build_variant(
+            font=font,
+            title="Shriradhakrishna Anveshaka Agni",
+            bottom_text="Anveshaka Agni",
+            bg_stops=("#D9531E", "#9E1B32", "#3D0A24"),
+            out_repo=repo_root,
+            is_agni=True,
+        )
+    else:
+        build_variant(
+            font=font,
+            title="Shriradhakrishna Anveshaka",
+            bottom_text="Anveshaka",
+            bg_stops=("#302218", "#221710", "#140D09"),
+            out_repo=repo_root,
+            is_agni=False,
+        )
 
 
 if __name__ == "__main__":
-    update_android_resources()
-    replace_old_svgs_everywhere()
+    main()

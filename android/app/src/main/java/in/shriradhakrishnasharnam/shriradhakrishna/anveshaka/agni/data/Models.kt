@@ -130,6 +130,16 @@ enum class HomepagePhotoStyle(val id: String) {
     }
 }
 
+enum class HomepageWallpaperMode(val id: String) {
+    SANCTUARY("sanctuary"),
+    MINIMAL("minimal"),
+    CUSTOM("custom");
+
+    companion object {
+        fun fromId(id: String): HomepageWallpaperMode = entries.firstOrNull { it.id == id } ?: SANCTUARY
+    }
+}
+
 enum class ReaderTheme(val id: String) {
     LIGHT("light"),
     SEPIA("sepia"),
@@ -188,16 +198,30 @@ data class BrowserSettings(
     val languageTag: String = "en",
     val showQuickLinks: Boolean = true,
     val homepageUrl: String = BrowserTabState.ABOUT_HOME,
+    val homepageWallpaperMode: HomepageWallpaperMode = HomepageWallpaperMode.SANCTUARY,
     val tabBarBgImagePath: String? = null,
     val tabBarBgVersion: Long = 0L,
     val tabBarBgDimAlpha: Float = 0.45f,
     val homePhotoPath: String? = null,
     val homePhotoVersion: Long = 0L,
     val homePhotoScale: HomepagePhotoScale = HomepagePhotoScale.FIT,
-    val homePhotoStyle: HomepagePhotoStyle = HomepagePhotoStyle.ROUNDED_CARD,
+    val homePhotoStyle: HomepagePhotoStyle = HomepagePhotoStyle.EDGE_TO_EDGE,
     val homePhotoDimAlpha: Float = 0.0f,
     val homePhotoSyncGrayscale: Boolean = true,
     val homePhotoDisabled: Boolean = false,
+    // General & Labs preferences
+    val autoCloseTabs: String = "never",
+    val emailMasksEnabled: Boolean = false,
+    val paymentAutofillEnabled: Boolean = false,
+    val pageSummariesEnabled: Boolean = false,
+    val aiControlsEnabled: Boolean = false,
+    val privateScreenshotBlock: Boolean = true,
+    // Developer Settings Gate (STRICTLY OFF BY DEFAULT!)
+    val developerModeEnabled: Boolean = false,
+    val allowInternalUrls: Boolean = false,
+    val devtoolsMenuEnabled: Boolean = false,
+    val customPrefsJson: String = "{}",
+    val featureFlagsJson: String = "{}",
     // VPN / Privacy Routing (ALWAYS OFF by default on fresh install!)
     val vpnEnabled: Boolean = false,
     val vpnMode: VpnMode = VpnMode.OFF,
@@ -244,11 +268,13 @@ data class BrowserTabState(
     val isGrayscale: Boolean = false,
     val zoomPercent: Int = 100,
     val isSecure: Boolean = false,
+    val siteSecurity: `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.security.SiteSecurityInfo? = null,
     val isDevToolsTab: Boolean = false,
     val crashed: Boolean = false
 ) {
     companion object {
-        const val ABOUT_HOME = "about:shri-home"
+        const val ABOUT_HOME = "about:shriradhakrishna-home"
+        const val LEGACY_ABOUT_HOME = "about:shri-home"
     }
 }
 

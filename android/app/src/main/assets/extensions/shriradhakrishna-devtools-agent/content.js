@@ -216,7 +216,7 @@
         ok: true,
         isError: false,
         value:
-          "Agni Console helpers:\n" +
+          "Shriradhakrishna DevTools Console helpers:\n" +
           "  $0          — Selected element from Elements tab\n" +
           "  $(sel)      — document.querySelector(sel)\n" +
           "  $$(sel)     — Array of document.querySelectorAll(sel)\n" +
@@ -657,8 +657,33 @@
   browser.runtime.onMessage.addListener((msg) => {
     if (!msg || typeof msg !== "object") return undefined;
 
-    // Fast path for Chrome DevTools Frontend CDP commands
+    // Fast path for Chrome DevTools Frontend CDP commands (with strict-CSP fallback!)
     if (msg.type === "agni_cdp_in") {
+      if (!cdpPageReady) {
+        try {
+          const parsed = typeof msg.payload === "string" ? JSON.parse(msg.payload) : msg.payload;
+          if (parsed && parsed.method === "Runtime.evaluate") {
+            const evalRes = evaluateExpression((parsed.params && parsed.params.expression) || "");
+            if (evalRes.clearConsole) {
+              safeSendBg({ type: "cdp_out", payload: JSON.stringify({ method: "Console.messagesCleared", params: {} }) });
+            }
+            const reply = evalRes.isError
+              ? {
+                  id: parsed.id,
+                  result: {
+                    result: { type: "object", subtype: "error", className: "Error", description: String(evalRes.value || "") },
+                    exceptionDetails: { exceptionId: parsed.id || 1, text: String(evalRes.value || "Error"), lineNumber: 0, columnNumber: 0 }
+                  }
+                }
+              : {
+                  id: parsed.id,
+                  result: { result: { type: "string", value: String(evalRes.value), description: String(evalRes.value) } }
+                };
+            safeSendBg({ type: "cdp_out", payload: JSON.stringify(reply) });
+            return Promise.resolve({ ok: true, fallback: true });
+          }
+        } catch (_) {}
+      }
       forwardCdpToPage(msg.payload);
       return Promise.resolve({ ok: true });
     }

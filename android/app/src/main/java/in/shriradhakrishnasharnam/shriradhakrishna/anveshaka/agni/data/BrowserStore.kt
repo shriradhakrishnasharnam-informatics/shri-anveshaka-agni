@@ -18,8 +18,30 @@ import org.json.JSONObject
 
 class BrowserStore(context: Context) {
 
-    private val prefs: SharedPreferences =
-        context.getSharedPreferences("shri_anveshaka_agni_prefs", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = run {
+        val next = context.getSharedPreferences("shriradhakrishna_anveshaka_agni_prefs", Context.MODE_PRIVATE)
+        if (next.all.isEmpty()) {
+            val legacy = context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+            if (legacy.all.isNotEmpty()) {
+                val ed = next.edit()
+                legacy.all.forEach { (k, v) ->
+                    when (v) {
+                        is Boolean -> ed.putBoolean(k, v)
+                        is Int -> ed.putInt(k, v)
+                        is Long -> ed.putLong(k, v)
+                        is Float -> ed.putFloat(k, v)
+                        is String -> ed.putString(k, v)
+                    }
+                }
+                ed.apply()
+            }
+        }
+        next
+    }
+
+    companion object {
+        private const val LEGACY_PREFS_NAME = "shri_anveshaka_agni_prefs"
+    }
 
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<BrowserSettings> = _settings.asStateFlow()
@@ -39,55 +61,76 @@ class BrowserStore(context: Context) {
     private val _vpnSiteRules = MutableStateFlow(loadSiteVpnRules())
     val vpnSiteRules: StateFlow<Map<String, SiteVpnRule>> = _vpnSiteRules.asStateFlow()
 
-    private fun loadSettings(): BrowserSettings = BrowserSettings(
-        searchEngine = SearchEngine.fromId(prefs.getString("search_engine", "ddg").orEmpty()),
-        customSearchUrl = prefs.getString("custom_search_url", "https://duckduckgo.com/?q=%s")
-            ?: "https://duckduckgo.com/?q=%s",
-        trackingProtection = TrackingProtectionLevel.fromId(
-            prefs.getString("tracking_protection", "strict").orEmpty()
-        ),
-        httpsOnly = prefs.getBoolean("https_only", true),
-        dohMode = DoHMode.fromId(prefs.getString("doh_mode", "increased").orEmpty()),
-        dohPreset = DoHPreset.fromId(prefs.getString("doh_preset", "quad9").orEmpty()),
-        dohUri = prefs.getString("doh_uri", "https://dns.quad9.net/dns-query")
-            ?: "https://dns.quad9.net/dns-query",
-        webRtcHardening = prefs.getBoolean("webrtc_hardening", true),
-        globalDesktopMode = prefs.getBoolean("global_desktop_mode", false),
-        grayscaleMode = prefs.getBoolean("grayscale_mode", false),
-        eInkContrastMode = prefs.getBoolean("eink_contrast_mode", false),
-        forceEnableZoom = prefs.getBoolean("force_enable_zoom", true),
-        readerModeDefault = prefs.getBoolean("reader_mode_default", false),
-        readerTheme = ReaderTheme.fromId(prefs.getString("reader_theme", "sepia").orEmpty()),
-        readerFont = ReaderFont.fromId(prefs.getString("reader_font", "devanagari").orEmpty()),
-        readerFontSizeSp = prefs.getInt("reader_font_size", 18).coerceIn(13, 30),
-        readerLineHeightMultiplier = prefs.getFloat("reader_line_height", 1.65f).coerceIn(1.2f, 2.2f),
-        readerMaxWidthDp = prefs.getInt("reader_max_width", 720).coerceIn(420, 1080),
-        defaultZoomPercent = prefs.getInt("default_zoom_percent", 100).coerceIn(50, 300),
-        themeMode = ThemeMode.fromId(prefs.getString("theme_mode", "dark").orEmpty()),
-        remoteDebuggingEnabled = prefs.getBoolean("remote_debugging_enabled", false),
-        deleteOnQuit = prefs.getBoolean("delete_on_quit", false),
-        languageTag = prefs.getString("language_tag", "en") ?: "en",
-        showQuickLinks = prefs.getBoolean("show_quick_links", true),
-        homepageUrl = prefs.getString("homepage_url", BrowserTabState.ABOUT_HOME) ?: BrowserTabState.ABOUT_HOME,
-        tabBarBgImagePath = prefs.getString("tab_bar_bg_image_path", null)?.takeIf { it.isNotBlank() },
-        tabBarBgVersion = prefs.getLong("tab_bar_bg_version", 0L),
-        tabBarBgDimAlpha = prefs.getFloat("tab_bar_bg_dim_alpha", 0.45f).coerceIn(0f, 0.90f),
-        homePhotoPath = prefs.getString("home_photo_path", null)?.takeIf { it.isNotBlank() },
-        homePhotoVersion = prefs.getLong("home_photo_version", 0L),
-        homePhotoScale = HomepagePhotoScale.fromId(prefs.getString("home_photo_scale", "fit").orEmpty()),
-        homePhotoStyle = HomepagePhotoStyle.fromId(prefs.getString("home_photo_style", "rounded").orEmpty()),
-        homePhotoDimAlpha = prefs.getFloat("home_photo_dim_alpha", 0f).coerceIn(0f, 0.80f),
-        homePhotoSyncGrayscale = prefs.getBoolean("home_photo_sync_gray", true),
-        homePhotoDisabled = prefs.getBoolean("home_photo_disabled", false),
-        vpnEnabled = prefs.getBoolean("vpn_enabled", false),
-        vpnMode = VpnMode.fromId(prefs.getString("vpn_mode", "off").orEmpty()),
-        vpnPreset = VpnProviderPreset.fromId(prefs.getString("vpn_preset", "orbot").orEmpty()),
-        proxyProtocol = ProxyProtocol.fromId(prefs.getString("proxy_protocol", "socks").orEmpty()),
-        proxyHost = prefs.getString("proxy_host", "") ?: "",
-        proxyPort = prefs.getInt("proxy_port", 0),
-        proxyUsername = prefs.getString("proxy_username", "") ?: "",
-        proxyDns = prefs.getBoolean("proxy_dns", true)
-    )
+    private fun loadSettings(): BrowserSettings {
+        val rawHome = prefs.getString("homepage_url", BrowserTabState.ABOUT_HOME) ?: BrowserTabState.ABOUT_HOME
+        val safeHome = if (rawHome == BrowserTabState.LEGACY_ABOUT_HOME || rawHome.isBlank()) {
+            BrowserTabState.ABOUT_HOME
+        } else rawHome
+        val devMaster = prefs.getBoolean("developer_mode_enabled", false)
+        return BrowserSettings(
+            searchEngine = SearchEngine.fromId(prefs.getString("search_engine", "ddg").orEmpty()),
+            customSearchUrl = prefs.getString("custom_search_url", "https://duckduckgo.com/?q=%s")
+                ?: "https://duckduckgo.com/?q=%s",
+            trackingProtection = TrackingProtectionLevel.fromId(
+                prefs.getString("tracking_protection", "strict").orEmpty()
+            ),
+            httpsOnly = prefs.getBoolean("https_only", true),
+            dohMode = DoHMode.fromId(prefs.getString("doh_mode", "increased").orEmpty()),
+            dohPreset = DoHPreset.fromId(prefs.getString("doh_preset", "quad9").orEmpty()),
+            dohUri = prefs.getString("doh_uri", "https://dns.quad9.net/dns-query")
+                ?: "https://dns.quad9.net/dns-query",
+            webRtcHardening = prefs.getBoolean("webrtc_hardening", true),
+            globalDesktopMode = prefs.getBoolean("global_desktop_mode", false),
+            grayscaleMode = prefs.getBoolean("grayscale_mode", false),
+            eInkContrastMode = prefs.getBoolean("eink_contrast_mode", false),
+            forceEnableZoom = prefs.getBoolean("force_enable_zoom", true),
+            readerModeDefault = prefs.getBoolean("reader_mode_default", false),
+            readerTheme = ReaderTheme.fromId(prefs.getString("reader_theme", "sepia").orEmpty()),
+            readerFont = ReaderFont.fromId(prefs.getString("reader_font", "devanagari").orEmpty()),
+            readerFontSizeSp = prefs.getInt("reader_font_size", 18).coerceIn(13, 30),
+            readerLineHeightMultiplier = prefs.getFloat("reader_line_height", 1.65f).coerceIn(1.2f, 2.2f),
+            readerMaxWidthDp = prefs.getInt("reader_max_width", 720).coerceIn(420, 1080),
+            defaultZoomPercent = prefs.getInt("default_zoom_percent", 100).coerceIn(50, 300),
+            themeMode = ThemeMode.fromId(prefs.getString("theme_mode", "dark").orEmpty()),
+            remoteDebuggingEnabled = devMaster && prefs.getBoolean("remote_debugging_enabled", false),
+            deleteOnQuit = prefs.getBoolean("delete_on_quit", false),
+            languageTag = prefs.getString("language_tag", "en") ?: "en",
+            showQuickLinks = prefs.getBoolean("show_quick_links", true),
+            homepageUrl = safeHome,
+            homepageWallpaperMode = HomepageWallpaperMode.fromId(
+                prefs.getString("homepage_wallpaper_mode", "sanctuary").orEmpty()
+            ),
+            tabBarBgImagePath = prefs.getString("tab_bar_bg_image_path", null)?.takeIf { it.isNotBlank() },
+            tabBarBgVersion = prefs.getLong("tab_bar_bg_version", 0L),
+            tabBarBgDimAlpha = prefs.getFloat("tab_bar_bg_dim_alpha", 0.45f).coerceIn(0f, 0.90f),
+            homePhotoPath = prefs.getString("home_photo_path", null)?.takeIf { it.isNotBlank() },
+            homePhotoVersion = prefs.getLong("home_photo_version", 0L),
+            homePhotoScale = HomepagePhotoScale.fromId(prefs.getString("home_photo_scale", "fit").orEmpty()),
+            homePhotoStyle = HomepagePhotoStyle.fromId(prefs.getString("home_photo_style", "edge").orEmpty()),
+            homePhotoDimAlpha = prefs.getFloat("home_photo_dim_alpha", 0f).coerceIn(0f, 0.80f),
+            homePhotoSyncGrayscale = prefs.getBoolean("home_photo_sync_gray", true),
+            homePhotoDisabled = prefs.getBoolean("home_photo_disabled", false),
+            autoCloseTabs = prefs.getString("auto_close_tabs", "never") ?: "never",
+            emailMasksEnabled = prefs.getBoolean("email_masks_enabled", false),
+            paymentAutofillEnabled = prefs.getBoolean("payment_autofill_enabled", false),
+            pageSummariesEnabled = prefs.getBoolean("page_summaries_enabled", false),
+            aiControlsEnabled = prefs.getBoolean("ai_controls_enabled", false),
+            privateScreenshotBlock = prefs.getBoolean("private_screenshot_block", true),
+            developerModeEnabled = devMaster,
+            allowInternalUrls = devMaster && prefs.getBoolean("allow_internal_urls", false),
+            devtoolsMenuEnabled = devMaster && prefs.getBoolean("devtools_menu_enabled", false),
+            customPrefsJson = prefs.getString("custom_prefs_json", "{}") ?: "{}",
+            featureFlagsJson = prefs.getString("feature_flags_json", "{}") ?: "{}",
+            vpnEnabled = prefs.getBoolean("vpn_enabled", false),
+            vpnMode = VpnMode.fromId(prefs.getString("vpn_mode", "off").orEmpty()),
+            vpnPreset = VpnProviderPreset.fromId(prefs.getString("vpn_preset", "orbot").orEmpty()),
+            proxyProtocol = ProxyProtocol.fromId(prefs.getString("proxy_protocol", "socks").orEmpty()),
+            proxyHost = prefs.getString("proxy_host", "") ?: "",
+            proxyPort = prefs.getInt("proxy_port", 0),
+            proxyUsername = prefs.getString("proxy_username", "") ?: "",
+            proxyDns = prefs.getBoolean("proxy_dns", true)
+        )
+    }
 
     fun updateSettings(transform: (BrowserSettings) -> BrowserSettings) {
         val next = transform(_settings.value)
@@ -113,11 +156,12 @@ class BrowserStore(context: Context) {
             .putInt("reader_max_width", next.readerMaxWidthDp.coerceIn(420, 1080))
             .putInt("default_zoom_percent", next.defaultZoomPercent.coerceIn(50, 300))
             .putString("theme_mode", next.themeMode.id)
-            .putBoolean("remote_debugging_enabled", next.remoteDebuggingEnabled)
+            .putBoolean("remote_debugging_enabled", next.developerModeEnabled && next.remoteDebuggingEnabled)
             .putBoolean("delete_on_quit", next.deleteOnQuit)
             .putString("language_tag", next.languageTag)
             .putBoolean("show_quick_links", next.showQuickLinks)
             .putString("homepage_url", next.homepageUrl)
+            .putString("homepage_wallpaper_mode", next.homepageWallpaperMode.id)
             .putString("tab_bar_bg_image_path", next.tabBarBgImagePath)
             .putLong("tab_bar_bg_version", next.tabBarBgVersion)
             .putFloat("tab_bar_bg_dim_alpha", next.tabBarBgDimAlpha.coerceIn(0f, 0.90f))
@@ -128,6 +172,17 @@ class BrowserStore(context: Context) {
             .putFloat("home_photo_dim_alpha", next.homePhotoDimAlpha.coerceIn(0f, 0.80f))
             .putBoolean("home_photo_sync_gray", next.homePhotoSyncGrayscale)
             .putBoolean("home_photo_disabled", next.homePhotoDisabled)
+            .putString("auto_close_tabs", next.autoCloseTabs)
+            .putBoolean("email_masks_enabled", next.emailMasksEnabled)
+            .putBoolean("payment_autofill_enabled", next.paymentAutofillEnabled)
+            .putBoolean("page_summaries_enabled", next.pageSummariesEnabled)
+            .putBoolean("ai_controls_enabled", next.aiControlsEnabled)
+            .putBoolean("private_screenshot_block", next.privateScreenshotBlock)
+            .putBoolean("developer_mode_enabled", next.developerModeEnabled)
+            .putBoolean("allow_internal_urls", next.developerModeEnabled && next.allowInternalUrls)
+            .putBoolean("devtools_menu_enabled", next.developerModeEnabled && next.devtoolsMenuEnabled)
+            .putString("custom_prefs_json", next.customPrefsJson)
+            .putString("feature_flags_json", next.featureFlagsJson)
             .putBoolean("vpn_enabled", next.vpnEnabled)
             .putString("vpn_mode", next.vpnMode.id)
             .putString("vpn_preset", next.vpnPreset.id)

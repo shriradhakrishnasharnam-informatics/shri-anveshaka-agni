@@ -5,14 +5,14 @@
 #
 # Fetches prebuilt official Chrome DevTools Frontend (via chii) + chobitsu CDP agent
 # into android/app/src/main/assets/devtools/ and copies chobitsu.js into
-# shri-devtools-agent/ for MAIN-world page injection, keeping total size < 35 MB.
+# shriradhakrishna-devtools-agent/ for MAIN-world page injection, keeping total size < 35 MB.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ANDROID_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TARGET_DIR="${ANDROID_DIR}/app/src/main/assets/devtools"
-EXT_AGENT_DIR="${ANDROID_DIR}/app/src/main/assets/extensions/shri-devtools-agent"
+EXT_AGENT_DIR="${ANDROID_DIR}/app/src/main/assets/extensions/shriradhakrishna-devtools-agent"
 WORK_DIR="${ANDROID_DIR}/.devtools-cache"
 MAX_MB=35
 
@@ -64,7 +64,7 @@ fi
 
 cp "${CHOBITSU_SRC}" "${TARGET_DIR}/chobitsu.js"
 cp "${CHOBITSU_SRC}" "${EXT_AGENT_DIR}/chobitsu.js"
-echo "[fetch-devtools] Installed chobitsu.js into devtools/ and shri-devtools-agent/"
+echo "[fetch-devtools] Installed chobitsu.js into devtools/ and shriradhakrishna-devtools-agent/"
 
 if [[ -f "${WORK_DIR}/ch_extract/package/LICENSE" ]]; then
   cp "${WORK_DIR}/ch_extract/package/LICENSE" "${TARGET_DIR}/THIRD_PARTY_CHOBITSU_LICENSE"

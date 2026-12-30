@@ -1,6 +1,6 @@
 {
   "name": "Shriradhakrishna Anveshaka Agni — Web Companion & Firefox Extension Toolkit",
-  "short_name": "Shri Agni",
+  "short_name": "Shriradhakrishna Agni",
   "description": "Offline-first trilingual companion PWA for Shriradhakrishna Anveshaka Agni (Mozilla GeckoView browser with Firefox .xpi add-on support, on-device DevTools, and Obtainium auto-updates).",
   "start_url": "./index.html",
   "scope": "./",

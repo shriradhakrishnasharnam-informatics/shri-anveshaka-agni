@@ -6,7 +6,7 @@
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
  */
 
-const CACHE_NAME = "shriradhakrishna-anveshaka-agni-pwa-v1";
+const CACHE_NAME = "shriradhakrishna-anveshaka-agni-pwa-v2";
 const CORE_ASSETS = [
   "./",
   "./index.html",

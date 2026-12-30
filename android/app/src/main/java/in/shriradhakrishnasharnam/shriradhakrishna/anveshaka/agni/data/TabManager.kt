@@ -18,10 +18,12 @@ import android.webkit.URLUtil
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.BuildConfig
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.crash.CrashLogger
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.devtools.DevToolsState
-import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.devtools.ShriDevToolsLocalServer
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.devtools.ShriradhakrishnaDevToolsLocalServer
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.devtools.SourceAsset
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.extensions.ExtensionManager
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.media.MediaSaver
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.security.CertificateParser
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.security.SiteSecurityInfo
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.themes.AgniFirefoxTheme
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.themes.FirefoxThemeManager
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.vpn.VpnPrivacyManager
@@ -61,6 +63,7 @@ class TabManager(
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val sessions = mutableMapOf<String, GeckoSession>()
+    private val navStates = mutableMapOf<String, TabNavState>()
 
     val devToolsState = DevToolsState()
 
@@ -88,8 +91,11 @@ class TabManager(
     private val _zoomHudPercent = MutableStateFlow<Int?>(null)
     val zoomHudPercent: StateFlow<Int?> = _zoomHudPercent.asStateFlow()
 
+    private val _homeRefreshToken = MutableStateFlow(0L)
+    val homeRefreshToken: StateFlow<Long> = _homeRefreshToken.asStateFlow()
+
     @Volatile
-    private var devToolsServer: ShriDevToolsLocalServer? = null
+    private var devToolsServer: ShriradhakrishnaDevToolsLocalServer? = null
 
     @Volatile
     private var initialized = false
@@ -140,7 +146,7 @@ class TabManager(
 
     private fun ensureDevToolsServerStarted() {
         ioScope.launch {
-            val server = devToolsServer ?: ShriDevToolsLocalServer(
+            val server = devToolsServer ?: ShriradhakrishnaDevToolsLocalServer(
                 context = context,
                 assetRoot = "devtools",
                 onCdpFromFrontend = { rawJson ->
@@ -310,6 +316,12 @@ class TabManager(
         if (::extensionManager.isInitialized) {
             extensionManager.attachSessionDelegate(session)
         }
+        val isHome = DeveloperGate.isHomeUrl(rewrittenUrl)
+        navStates[id] = TabNavState(
+            currentUrl = if (isHome) BrowserTabState.ABOUT_HOME else rewrittenUrl,
+            isShowingHome = isHome,
+            canReturnToHome = false
+        )
         sessions[id] = session
 
         _tabs.value = _tabs.value + tabState
@@ -319,7 +331,7 @@ class TabManager(
             CrashLogger.lastUrl = rewrittenUrl
             syncActiveTabToExtensions()
         }
-        if (rewrittenUrl != BrowserTabState.ABOUT_HOME) {
+        if (!isHome && !DeveloperGate.isInternalUrl(rewrittenUrl)) {
             applyUaPolicyForUrl(session, rewrittenUrl, desktop)
             runCatching { session.loadUri(rewrittenUrl) }
                 .onFailure { err -> CrashLogger.recordNonFatal(context, "TabManager.loadUri", err) }
@@ -348,6 +360,7 @@ class TabManager(
         val index = list.indexOfFirst { it.id == tabId }
         if (index == -1) return
         val removed = sessions.remove(tabId)
+        navStates.remove(tabId)
         if (removed != null) {
             if (::extensionManager.isInitialized) extensionManager.detachSessionDelegate(removed)
             runCatching { removed.close() }
@@ -378,9 +391,19 @@ class TabManager(
             syncActiveTabToExtensions()
         }
         updateTab(tabId) { it.copy(crashed = false, isLoading = tab.url != BrowserTabState.ABOUT_HOME, progress = 10) }
-        if (tab.url != BrowserTabState.ABOUT_HOME) {
+        if (tab.url != BrowserTabState.ABOUT_HOME && !DeveloperGate.isInternalUrl(tab.url)) {
             applyUaPolicyForUrl(fresh, tab.url, tab.isDesktopMode)
             runCatching { fresh.loadUri(tab.url) }
+        }
+    }
+
+    private fun syncNavFlagsToTab(tabId: String, state: TabNavState) {
+        updateTab(tabId) {
+            it.copy(
+                canGoBack = state.effectiveCanGoBack,
+                canGoForward = state.effectiveCanGoForward,
+                isReaderMode = state.isReaderMode
+            )
         }
     }
 
@@ -389,11 +412,56 @@ class TabManager(
         val session = sessions[targetId] ?: return
         val trimmed = input.trim()
         if (trimmed.isBlank()) return
-        if (trimmed == BrowserTabState.ABOUT_HOME) {
+        if (DeveloperGate.isHomeUrl(trimmed)) {
             CrashLogger.lastUrl = BrowserTabState.ABOUT_HOME
             _readerArticle.value = null
+            val nextNav = NavigationHistoryController.onNavigateToUrl(
+                navStates[targetId] ?: TabNavState(),
+                BrowserTabState.ABOUT_HOME
+            )
+            navStates[targetId] = nextNav
             updateTab(targetId) {
-                it.copy(url = BrowserTabState.ABOUT_HOME, title = "New Tab", isLoading = false, progress = 0, crashed = false, isReaderMode = false)
+                it.copy(
+                    url = BrowserTabState.ABOUT_HOME,
+                    title = "New Tab",
+                    isLoading = false,
+                    progress = 0,
+                    crashed = false,
+                    isReaderMode = false,
+                    isSecure = false,
+                    siteSecurity = null,
+                    canGoBack = nextNav.effectiveCanGoBack,
+                    canGoForward = nextNav.effectiveCanGoForward
+                )
+            }
+            return
+        }
+        // Strict OFF-by-default Developer Settings gate for agni:// and about:config/support/networking/memory
+        if (DeveloperGate.isInternalUrl(trimmed)) {
+            if (!DeveloperGate.canAccessInternalUrl(store.settings.value, trimmed)) {
+                onToast("Developer URLs are locked. Enable Settings → Advanced → Developer Settings first.")
+                return
+            }
+            val canonical = "agni://${DeveloperGate.canonicalInternalRoute(trimmed)}"
+            val nextNav = NavigationHistoryController.onNavigateToUrl(
+                navStates[targetId] ?: TabNavState(),
+                canonical
+            )
+            navStates[targetId] = nextNav
+            _readerArticle.value = null
+            updateTab(targetId) {
+                it.copy(
+                    url = canonical,
+                    title = canonical,
+                    isLoading = false,
+                    progress = 100,
+                    crashed = false,
+                    isReaderMode = false,
+                    isSecure = false,
+                    siteSecurity = null,
+                    canGoBack = nextNav.effectiveCanGoBack,
+                    canGoForward = nextNav.effectiveCanGoForward
+                )
             }
             return
         }
@@ -406,9 +474,24 @@ class TabManager(
         CrashLogger.lastAction = "loadInput"
         CrashLogger.lastUrl = url
         _readerArticle.value = null
+        val nextNav = NavigationHistoryController.onNavigateToUrl(
+            navStates[targetId] ?: TabNavState(),
+            url
+        )
+        navStates[targetId] = nextNav
         val tab = _tabs.value.firstOrNull { it.id == targetId }
         applyUaPolicyForUrl(session, url, tab?.isDesktopMode == true)
-        updateTab(targetId) { it.copy(url = url, isSecure = url.startsWith("https://"), crashed = false, isReaderMode = false) }
+        updateTab(targetId) {
+            it.copy(
+                url = url,
+                isSecure = url.startsWith("https://"),
+                siteSecurity = null,
+                crashed = false,
+                isReaderMode = false,
+                canGoBack = nextNav.effectiveCanGoBack,
+                canGoForward = nextNav.effectiveCanGoForward
+            )
+        }
         runCatching { session.loadUri(url) }
             .onFailure { err ->
                 CrashLogger.recordNonFatal(context, "TabManager.loadInput", err)
@@ -419,8 +502,8 @@ class TabManager(
     fun resolveUrlOrSearch(input: String): String {
         val lower = input.lowercase()
         if (lower.startsWith("http://") || lower.startsWith("https://") ||
-            lower.startsWith("about:") || lower.startsWith("moz-extension://") ||
-            lower.startsWith("file://")
+            lower.startsWith("about:") || lower.startsWith("agni://") ||
+            lower.startsWith("moz-extension://") || lower.startsWith("file://")
         ) return input
         if (!input.contains(" ") && (Patterns.WEB_URL.matcher(input).matches() || input.startsWith("localhost"))) {
             return if (input.startsWith("localhost") || input.startsWith("127.0.0.1")) "http://$input" else "https://$input"
@@ -434,26 +517,97 @@ class TabManager(
     }
 
     fun goBack(tabId: String? = _activeTabId.value) {
-        if (_readerArticle.value != null) {
-            exitReaderMode()
-            return
+        val target = tabId ?: return
+        val curState = (navStates[target] ?: TabNavState()).copy(isReaderMode = _readerArticle.value != null)
+        val (nextState, action) = NavigationHistoryController.resolveBack(curState)
+        navStates[target] = nextState
+        when (action) {
+            NavAction.ExitReaderMode -> exitReaderMode()
+            NavAction.GoBackSession -> {
+                runCatching { sessions[target]?.goBack() }
+                syncNavFlagsToTab(target, nextState)
+            }
+            is NavAction.ShowHome -> {
+                _readerArticle.value = null
+                CrashLogger.lastUrl = BrowserTabState.ABOUT_HOME
+                updateTab(target) {
+                    it.copy(
+                        url = BrowserTabState.ABOUT_HOME,
+                        title = "New Tab",
+                        isLoading = false,
+                        progress = 0,
+                        isReaderMode = false,
+                        crashed = false,
+                        canGoBack = nextState.effectiveCanGoBack,
+                        canGoForward = nextState.effectiveCanGoForward
+                    )
+                }
+            }
+            else -> syncNavFlagsToTab(target, nextState)
         }
-        tabId?.let { runCatching { sessions[it]?.goBack() } }
     }
 
     fun goForward(tabId: String? = _activeTabId.value) {
-        tabId?.let { runCatching { sessions[it]?.goForward() } }
+        val target = tabId ?: return
+        val curState = navStates[target] ?: TabNavState()
+        val (nextState, action) = NavigationHistoryController.resolveForward(curState)
+        navStates[target] = nextState
+        when (action) {
+            is NavAction.ResumeSession -> {
+                CrashLogger.lastUrl = action.url
+                updateTab(target) {
+                    it.copy(
+                        url = action.url,
+                        isSecure = action.url.startsWith("https://"),
+                        isLoading = false,
+                        crashed = false,
+                        canGoBack = nextState.effectiveCanGoBack,
+                        canGoForward = nextState.effectiveCanGoForward
+                    )
+                }
+            }
+            NavAction.GoForwardSession -> {
+                runCatching { sessions[target]?.goForward() }
+                syncNavFlagsToTab(target, nextState)
+            }
+            else -> syncNavFlagsToTab(target, nextState)
+        }
     }
 
     fun reload(tabId: String? = _activeTabId.value) {
         val target = tabId ?: return
         val tab = _tabs.value.firstOrNull { it.id == target }
-        if (tab?.crashed == true) recoverCrashedTab(target)
-        else runCatching { sessions[target]?.reload() }
+        val curState = (navStates[target] ?: TabNavState(
+            currentUrl = tab?.url ?: BrowserTabState.ABOUT_HOME,
+            isShowingHome = tab == null || DeveloperGate.isHomeUrl(tab.url),
+            isCrashed = tab?.crashed == true
+        ))
+        when (NavigationHistoryController.resolveRefresh(curState)) {
+            NavAction.RefreshHome -> _homeRefreshToken.value = System.currentTimeMillis()
+            NavAction.RecoverCrashed -> recoverCrashedTab(target)
+            NavAction.ReloadSession -> {
+                // Strictly reload the active session — NEVER loadUri(omniboxText)!
+                if (tab != null && !DeveloperGate.isInternalUrl(tab.url)) {
+                    runCatching { sessions[target]?.reload() }
+                }
+            }
+            else -> {}
+        }
     }
 
     fun stop(tabId: String? = _activeTabId.value) {
         tabId?.let { runCatching { sessions[it]?.stop() } }
+    }
+
+    fun clearSiteDataForHost(host: String) {
+        val clean = host.trim()
+        if (clean.isBlank()) return
+        runCatching {
+            runtime.storageController.clearDataFromHost(clean, StorageController.ClearFlags.ALL).accept(
+                { onToast("Cleared cookies & site data for $clean") },
+                { err -> onToast("Clear failed: ${err?.message ?: "error"}") }
+            )
+        }.onFailure { err -> onToast("Clear failed: ${err.message}") }
     }
 
     fun refreshExtensionsSafe() {
@@ -575,7 +729,11 @@ class TabManager(
     // ---------- On-Device Desktop DevTools + Native Lite Actions ----------
     fun openDevTools() {
         if (safeModeEnabled) {
-            onToast("DevTools is disabled in Safe Mode")
+            onToast("Shriradhakrishna DevTools is disabled in Safe Mode")
+            return
+        }
+        if (!DeveloperGate.canShowDevToolsMenu(store.settings.value)) {
+            onToast("Enable Settings → Advanced → Developer Settings → On-Device Shriradhakrishna DevTools first.")
             return
         }
         ensureDevToolsServerStarted()
@@ -967,11 +1125,23 @@ class TabManager(
             ) {
                 val safeUrl = url.orEmpty()
                 if (safeUrl.isNotBlank() && safeUrl != "about:blank") {
+                    val curNav = navStates[tabId] ?: TabNavState()
+                    val nextNav = NavigationHistoryController.onLocationCommitted(curNav, safeUrl)
+                    navStates[tabId] = nextNav
+                    // If user is intentionally viewing Home (via Back), ignore late background location commits.
+                    if (nextNav.isShowingHome && nextNav.forwardResumeUrl != null) return
                     if (tabId == _activeTabId.value) CrashLogger.lastUrl = safeUrl
                     val host = hostOf(safeUrl)
                     val zoom = if (host.isNotBlank()) store.getDomainZoom(host) else store.settings.value.defaultZoomPercent
                     updateTab(tabId) {
-                        it.copy(url = safeUrl, isSecure = safeUrl.startsWith("https://"), crashed = false, zoomPercent = zoom)
+                        it.copy(
+                            url = safeUrl,
+                            isSecure = safeUrl.startsWith("https://"),
+                            crashed = false,
+                            zoomPercent = zoom,
+                            canGoBack = nextNav.effectiveCanGoBack,
+                            canGoForward = nextNav.effectiveCanGoForward
+                        )
                     }
                     val title = _tabs.value.firstOrNull { it.id == tabId }?.title ?: safeUrl
                     store.recordHistory(title, safeUrl)
@@ -979,11 +1149,17 @@ class TabManager(
             }
 
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
-                updateTab(tabId) { it.copy(canGoBack = canGoBack) }
+                val cur = navStates[tabId] ?: TabNavState()
+                val next = NavigationHistoryController.onSessionHistoryFlags(cur, canGoBack, cur.sessionCanGoForward)
+                navStates[tabId] = next
+                syncNavFlagsToTab(tabId, next)
             }
 
             override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
-                updateTab(tabId) { it.copy(canGoForward = canGoForward) }
+                val cur = navStates[tabId] ?: TabNavState()
+                val next = NavigationHistoryController.onSessionHistoryFlags(cur, cur.sessionCanGoBack, canGoForward)
+                navStates[tabId] = next
+                syncNavFlagsToTab(tabId, next)
             }
         }
 
@@ -994,6 +1170,26 @@ class TabManager(
 
             override fun onProgressChange(session: GeckoSession, progress: Int) {
                 updateTab(tabId) { it.copy(progress = progress, isLoading = progress < 100) }
+            }
+
+            override fun onSecurityChange(
+                session: GeckoSession,
+                securityInfo: GeckoSession.ProgressDelegate.SecurityInformation
+            ) {
+                val modeLabel = when (securityInfo.securityMode) {
+                    GeckoSession.ProgressDelegate.SecurityInformation.SECURITY_MODE_IDENTIFIED -> "Verified TLS (EV/OV)"
+                    GeckoSession.ProgressDelegate.SecurityInformation.SECURITY_MODE_VERIFIED -> "Verified TLS (DV)"
+                    else -> "Not Secure"
+                }
+                val parsedCert = runCatching { CertificateParser.parse(securityInfo.certificate) }.getOrNull()
+                val info = SiteSecurityInfo(
+                    isSecure = securityInfo.isSecure,
+                    securityModeLabel = modeLabel,
+                    origin = securityInfo.origin.orEmpty(),
+                    host = securityInfo.host.orEmpty(),
+                    certificate = parsedCert
+                )
+                updateTab(tabId) { it.copy(isSecure = securityInfo.isSecure, siteSecurity = info) }
             }
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {

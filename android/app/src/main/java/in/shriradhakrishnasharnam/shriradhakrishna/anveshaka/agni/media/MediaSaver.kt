@@ -146,7 +146,7 @@ object MediaSaver {
             setRequestProperty(
                 "User-Agent",
                 userAgent?.takeIf { it.isNotBlank() }
-                    ?: "Mozilla/5.0 (Android; Mobile; GeckoView) ShriAnveshakaAgni"
+                    ?: "Mozilla/5.0 (Android; Mobile; GeckoView) ShriradhakrishnaAnveshakaAgni"
             )
             if (!referer.isNullOrBlank() &&
                 (referer.startsWith("http://") || referer.startsWith("https://"))

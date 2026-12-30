@@ -22,7 +22,7 @@ import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 
-class ShriAnveshakaAgniApp : Application() {
+class ShriradhakrishnaAnveshakaAgniApp : Application() {
 
     lateinit var store: BrowserStore
         private set
@@ -96,7 +96,7 @@ class ShriAnveshakaAgniApp : Application() {
                     }
                     runCatching { builder.globalPrivacyControlEnabled(true) }
                     runCatching { builder.extensionsWebAPIEnabled(true) }
-                    runCatching { builder.remoteDebuggingEnabled(settings.remoteDebuggingEnabled) }
+                    runCatching { builder.remoteDebuggingEnabled(settings.developerModeEnabled && settings.remoteDebuggingEnabled) }
                     runCatching { builder.trustedRecursiveResolverMode(settings.dohMode.trrMode) }
                     if (settings.dohUri.isNotBlank()) {
                         runCatching { builder.trustedRecursiveResolverUri(settings.dohUri) }
@@ -135,7 +135,7 @@ class ShriAnveshakaAgniApp : Application() {
         val runtime = runtimeInstance ?: return
         val s = if (::store.isInitialized) store.settings.value else return
         val rt = runtime.settings
-        runCatching { rt.setRemoteDebuggingEnabled(s.remoteDebuggingEnabled && !CrashLogger.isSafeModeActive) }
+        runCatching { rt.setRemoteDebuggingEnabled(s.developerModeEnabled && s.remoteDebuggingEnabled && !CrashLogger.isSafeModeActive) }
             .onFailure { CrashLogger.recordNonFatal(this, "applyPrivacy.remoteDebug", it) }
         runCatching { rt.setTrustedRecursiveResolverMode(s.dohMode.trrMode) }
             .onFailure { CrashLogger.recordNonFatal(this, "applyPrivacy.dohMode", it) }
@@ -203,6 +203,6 @@ class ShriAnveshakaAgniApp : Application() {
     }
 
     companion object {
-        private const val TAG = "ShriAnveshakaAgniApp"
+        private const val TAG = "ShriradhakrishnaAnveshakaAgniApp"
     }
 }

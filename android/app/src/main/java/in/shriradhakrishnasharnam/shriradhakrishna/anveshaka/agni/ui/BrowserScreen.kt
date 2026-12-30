@@ -128,6 +128,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsControllerCompat
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.BuildConfig
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.R
+import androidx.compose.foundation.isSystemInDarkTheme
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.DeveloperGate
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.HomepageWallpaperMode
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.BrowserStore
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.BrowserTabState
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.ContextMenuTarget
@@ -137,6 +140,7 @@ import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.Homepag
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.SitePermissionPrompt
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.TabManager
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.ThemeMode
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.TrackingProtectionLevel
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.themes.AgniFirefoxTheme
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.themes.FirefoxThemeManager
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.BookmarksSheet
@@ -147,11 +151,13 @@ import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.component
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.ExtensionsSheet
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.GeckoViewContainer
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.HistorySheet
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.InternalDeveloperPage
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.OverflowMenuSheet
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.ReaderModeView
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.SafeModalSheet
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.SessionPurgeDialog
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.SettingsScreen
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.SiteInfoSheet
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.SitePermissionDialog
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.TabGridSheet
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.VpnSheet
@@ -298,6 +304,7 @@ fun BrowserScreen(
     onApplyPrivacySettings: () -> Unit,
     onLanguageChange: (String) -> Unit,
     onRestartNormalMode: () -> Unit,
+    onQuitApp: () -> Unit = {},
     onToast: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -324,9 +331,16 @@ fun BrowserScreen(
     val devToolsReloadToken by tabManager.devToolsReloadToken.collectAsState()
     val readerArticle by tabManager.readerArticle.collectAsState()
     val zoomHudPercent by tabManager.zoomHudPercent.collectAsState()
+    val homeRefreshToken by tabManager.homeRefreshToken.collectAsState()
     val systemVpn by tabManager.vpnManager.systemVpnActive.collectAsState()
     val orbotListening by tabManager.vpnManager.orbotListening.collectAsState()
     val siteRules by store.vpnSiteRules.collectAsState()
+    val showDevToolsMenu = DeveloperGate.canShowDevToolsMenu(settings)
+    val isDarkUi = when (settings.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
 
     val effectiveVpn = remember(settings, systemVpn, orbotListening) {
         tabManager.vpnManager.computeEffectiveState(settings)
@@ -430,6 +444,7 @@ fun BrowserScreen(
     var showSettingsScreen by remember { mutableStateOf(false) }
     var showOverflow by remember { mutableStateOf(false) }
     var showPurgeDialog by remember { mutableStateOf(false) }
+    var showSiteInfo by remember { mutableStateOf(false) }
     var devToolsSplitFraction by remember { mutableFloatStateOf(0.45f) }
 
     val purgeDoneText = stringResource(R.string.session_purge_done)
@@ -572,9 +587,11 @@ fun BrowserScreen(
                             isBookmarked = isBookmarked,
                             isWebPage = isWebArticleCandidate,
                             isDevToolsOpen = isDevToolsOpen,
+                            showDevToolsButton = showDevToolsMenu,
                             vpnActive = vpnActive,
                             chrome = chrome,
                             onSubmitUrl = { query -> tabManager.loadInput(query) },
+                            onOpenSiteInfo = { showSiteInfo = true },
                             onBack = { tabManager.goBack() },
                             onForward = { tabManager.goForward() },
                             onReloadOrStop = { if (activeTab?.isLoading == true) tabManager.stop() else tabManager.reload() },
@@ -645,14 +662,30 @@ fun BrowserScreen(
                             onReload = { tabManager.recoverCrashedTab(activeTab.id) },
                             onGoHome = { tabManager.loadInput(BrowserTabState.ABOUT_HOME) }
                         )
-                        activeTab == null || activeTab.url == BrowserTabState.ABOUT_HOME -> ShriHomeDashboard(
+                        activeTab != null && DeveloperGate.isInternalUrl(activeTab.url) -> InternalDeveloperPage(
+                            route = DeveloperGate.canonicalInternalRoute(activeTab.url),
+                            settings = settings,
+                            openTabCount = tabs.size,
+                            vpnBadgeText = vpnBadgeText,
+                            extensionCount = extensions.size,
+                            onUpdateSettings = { transform ->
+                                store.updateSettings(transform)
+                                onApplyPrivacySettings()
+                            },
+                            onOpenRoute = { url -> tabManager.loadInput(url) },
+                            onToast = onToast,
+                            modifier = mod
+                        )
+                        activeTab == null || DeveloperGate.isHomeUrl(activeTab.url) -> ShriradhakrishnaHomeDashboard(
                             modifier = mod,
+                            refreshToken = homeRefreshToken,
+                            isDarkUi = isDarkUi,
                             showQuickLinks = settings.showQuickLinks,
                             grayscale = settings.grayscaleMode,
+                            wallpaperMode = settings.homepageWallpaperMode,
                             homePhotoBitmap = homePhotoBitmap,
                             homePhotoDisabled = settings.homePhotoDisabled,
                             homePhotoScale = settings.homePhotoScale,
-                            homePhotoStyle = settings.homePhotoStyle,
                             homePhotoDimAlpha = settings.homePhotoDimAlpha,
                             homePhotoFilter = if (settings.homePhotoSyncGrayscale) grayscaleFilter else null,
                             onNavigate = { url -> tabManager.loadInput(url) },
@@ -762,6 +795,7 @@ fun BrowserScreen(
                         showBookmarkInside = false,
                         chrome = chrome,
                         onSubmit = { query -> tabManager.loadInput(query) },
+                        onOpenSiteInfo = { showSiteInfo = true },
                         onToggleReader = { tabManager.toggleReaderMode() },
                         onToggleBookmark = {},
                         modifier = Modifier.weight(1f)
@@ -807,6 +841,26 @@ fun BrowserScreen(
         }
     }
 
+    if (showSiteInfo && activeTab != null) {
+        SiteInfoSheet(
+            url = activeTab.url,
+            securityInfo = activeTab.siteSecurity,
+            isDesktopMode = activeTab.isDesktopMode,
+            etpEnabled = settings.trackingProtection != TrackingProtectionLevel.OFF,
+            onCopyText = copyText,
+            onClearSiteData = { host -> tabManager.clearSiteDataForHost(host) },
+            onToggleEtp = {
+                val next = if (settings.trackingProtection == TrackingProtectionLevel.OFF) {
+                    TrackingProtectionLevel.STRICT
+                } else TrackingProtectionLevel.OFF
+                store.updateSettings { it.copy(trackingProtection = next) }
+                onApplyPrivacySettings()
+            },
+            onToggleDesktop = { tabManager.toggleDesktopMode(activeTab.id) },
+            onDismiss = { showSiteInfo = false }
+        )
+    }
+
     // Modern Expressive Overflow Menu Sheet
     if (showOverflow) {
         OverflowMenuSheet(
@@ -816,10 +870,12 @@ fun BrowserScreen(
             grayscaleMode = settings.grayscaleMode,
             vpnBadgeText = vpnBadgeText,
             vpnActive = vpnActive,
+            showDevTools = showDevToolsMenu,
             onDismiss = { showOverflow = false },
             onOpenHistory = { showHistory = true },
             onOpenBookmarks = { showBookmarks = true },
             onOpenDownloads = { showDownloads = true },
+            onOpenPasswords = { onToast("Passwords stay strictly local on-device — zero cloud sync") },
             onNewTab = { tabManager.createTab(BrowserTabState.ABOUT_HOME, true) },
             onZoomOut = { tabManager.adjustZoom(-15) },
             onZoomReset = { tabManager.adjustZoom(0) },
@@ -834,11 +890,14 @@ fun BrowserScreen(
             onToggleFind = { showFindBar = true },
             onOpenVpn = { showVpnSheet = true },
             onOpenExtensions = { tabManager.refreshExtensionsSafe(); extensionsInitialTab = 0; showExtensions = true },
+            onOpenLocalBackup = { onExportBookmarks() },
+            onOpenCustomizeHome = { showSettingsScreen = true },
             onOpenDevTools = { tabManager.openDevTools() },
             onCopyUrl = { activeTab?.url?.let(copyText) },
             onShareUrl = { activeTab?.url?.let(shareText) },
             onOpenSettings = { showSettingsScreen = true },
-            onSessionPurge = { showPurgeDialog = true }
+            onSessionPurge = { showPurgeDialog = true },
+            onQuitApp = onQuitApp
         )
     }
 
@@ -1070,6 +1129,7 @@ private fun AddressBarPill(
     showBookmarkInside: Boolean,
     chrome: ResolvedChromePalette,
     onSubmit: (String) -> Unit,
+    onOpenSiteInfo: () -> Unit,
     onToggleReader: () -> Unit,
     onToggleBookmark: () -> Unit,
     modifier: Modifier = Modifier
@@ -1103,25 +1163,32 @@ private fun AddressBarPill(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .height(42.dp)
+            .height(44.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(chrome.fieldBg.copy(alpha = if (chrome.hasCustomImage) 0.94f else 1f))
             .border(if (isFocused) 1.5.dp else 1.dp, pillBorderBrush, RoundedCornerShape(22.dp))
-            .padding(horizontal = 10.dp)
+            .padding(start = 2.dp, end = 8.dp)
     ) {
-        AgniIcon(
-            imageVector = when {
-                isFocused -> Icons.Rounded.Search
-                isSecure -> Icons.Rounded.Lock
-                else -> Icons.Rounded.Public
-            },
-            contentDescription = null,
-            grayscale = chrome.grayscale,
-            fallbackTint = if (isSecure) chrome.tabLineColor else chrome.fieldText.copy(alpha = 0.72f),
-            active = isSecure || isFocused,
-            size = 17.dp
-        )
-        Spacer(Modifier.width(8.dp))
+        // Clickable >= 44dp Site Info / Lock / SSL Certificate trigger
+        IconButton(
+            onClick = { if (!isFocused && isWebPage) onOpenSiteInfo() },
+            enabled = !isFocused && isWebPage,
+            modifier = Modifier.size(44.dp)
+        ) {
+            AgniIcon(
+                imageVector = when {
+                    isFocused -> Icons.Rounded.Search
+                    isSecure -> Icons.Rounded.Lock
+                    else -> Icons.Rounded.Public
+                },
+                contentDescription = if (isWebPage) stringResource(R.string.site_info_title) else null,
+                grayscale = chrome.grayscale,
+                fallbackTint = if (isSecure) chrome.tabLineColor else chrome.fieldText.copy(alpha = 0.72f),
+                active = isSecure || isFocused,
+                size = 18.dp
+            )
+        }
+        Spacer(Modifier.width(2.dp))
         Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.weight(1f)) {
             if (fieldValue.text.isEmpty()) {
                 Text(
@@ -1167,7 +1234,7 @@ private fun AddressBarPill(
             )
         }
         if (isWebPage && !isFocused) {
-            IconButton(onClick = onToggleReader, modifier = Modifier.size(28.dp)) {
+            IconButton(onClick = onToggleReader, modifier = Modifier.size(32.dp)) {
                 AgniIcon(
                     imageVector = Icons.Rounded.AutoStories,
                     contentDescription = stringResource(R.string.reader_mode),
@@ -1181,7 +1248,7 @@ private fun AddressBarPill(
         if (fieldValue.text.isNotEmpty()) {
             IconButton(
                 onClick = { fieldValue = TextFieldValue("") },
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(30.dp)
             ) {
                 Icon(
                     Icons.Rounded.Close,
@@ -1192,7 +1259,7 @@ private fun AddressBarPill(
             }
         }
         if (showBookmarkInside && !isFocused) {
-            IconButton(onClick = onToggleBookmark, modifier = Modifier.size(28.dp)) {
+            IconButton(onClick = onToggleBookmark, modifier = Modifier.size(32.dp)) {
                 AgniIcon(
                     imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                     contentDescription = stringResource(R.string.bookmark_page),
@@ -1213,9 +1280,11 @@ private fun ResponsiveTabletToolbar(
     isBookmarked: Boolean,
     isWebPage: Boolean,
     isDevToolsOpen: Boolean,
+    showDevToolsButton: Boolean,
     vpnActive: Boolean,
     chrome: ResolvedChromePalette,
     onSubmitUrl: (String) -> Unit,
+    onOpenSiteInfo: () -> Unit,
     onBack: () -> Unit,
     onForward: () -> Unit,
     onReloadOrStop: () -> Unit,
@@ -1278,6 +1347,7 @@ private fun ResponsiveTabletToolbar(
                 showBookmarkInside = true,
                 chrome = chrome,
                 onSubmit = onSubmitUrl,
+                onOpenSiteInfo = onOpenSiteInfo,
                 onToggleReader = onToggleReader,
                 onToggleBookmark = onToggleBookmark,
                 modifier = Modifier.weight(1f).widthIn(min = 220.dp).padding(horizontal = 4.dp)
@@ -1316,13 +1386,15 @@ private fun ResponsiveTabletToolbar(
                     chrome = chrome,
                     onClick = onOpenDownloads
                 )
-                AgniToolbarButton(
-                    icon = Icons.Rounded.Terminal,
-                    contentDescription = stringResource(R.string.devtools),
-                    chrome = chrome,
-                    active = isDevToolsOpen,
-                    onClick = onToggleDevTools
-                )
+                if (showDevToolsButton) {
+                    AgniToolbarButton(
+                        icon = Icons.Rounded.Terminal,
+                        contentDescription = stringResource(R.string.srk_devtools_title),
+                        chrome = chrome,
+                        active = isDevToolsOpen,
+                        onClick = onToggleDevTools
+                    )
+                }
             }
 
             AgniToolbarButton(
@@ -1361,16 +1433,24 @@ private fun TabCrashedRecoveryView(modifier: Modifier = Modifier, onReload: () -
     }
 }
 
+private data class EcosystemShortcut(
+    val title: String,
+    val url: String,
+    val iconRes: Int
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ShriHomeDashboard(
+private fun ShriradhakrishnaHomeDashboard(
     modifier: Modifier = Modifier,
+    refreshToken: Long,
+    isDarkUi: Boolean,
     showQuickLinks: Boolean,
     grayscale: Boolean,
+    wallpaperMode: HomepageWallpaperMode,
     homePhotoBitmap: ImageBitmap?,
     homePhotoDisabled: Boolean,
     homePhotoScale: HomepagePhotoScale,
-    homePhotoStyle: HomepagePhotoStyle,
     homePhotoDimAlpha: Float,
     homePhotoFilter: ColorFilter?,
     onNavigate: (String) -> Unit,
@@ -1379,43 +1459,61 @@ private fun ShriHomeDashboard(
     currentLang: String
 ) {
     val focusManager = LocalFocusManager.current
-    var homeQuery by remember { mutableStateOf(TextFieldValue("")) }
+    var homeQuery by remember(refreshToken) { mutableStateOf(TextFieldValue("")) }
+    var showEcosystemStrip by remember { mutableStateOf(false) }
+
+    val homeBg = when {
+        grayscale && isDarkUi -> Color.Black
+        grayscale -> Color.White
+        isDarkUi -> Color(0xFF160E0A)
+        else -> Color(0xFFFDF8F2)
+    }
+
+    val ecosystemApps = remember {
+        listOf(
+            EcosystemShortcut("Portal", "https://shriradhakrishnasharnam-informatics.github.io/", R.drawable.org_logo_dark),
+            EcosystemShortcut("Panchangam", "https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-panchangam/", R.drawable.eco_panchangam),
+            EcosystemShortcut("Pratispardha", "https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-pratispardha/", R.drawable.eco_pratispardha),
+            EcosystemShortcut("Karyalaya", "https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-karyalaya/", R.drawable.eco_karyalaya),
+            EcosystemShortcut("Vittam", "https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-vittam/", R.drawable.eco_vittam),
+            EcosystemShortcut("Aarogyam", "https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-aarogyam/", R.drawable.eco_aarogyam),
+            EcosystemShortcut("Sanganaka", "https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-sanganaka/", R.drawable.eco_sanganaka),
+            EcosystemShortcut("Naam Jaap", "https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-naam-jaap-sadhana/", R.drawable.eco_sadhana)
+        )
+    }
+
+    val orgLogo = when {
+        grayscale && isDarkUi -> R.drawable.org_logo_mono_dark
+        grayscale -> R.drawable.org_logo_mono
+        isDarkUi -> R.drawable.org_logo_dark
+        else -> R.drawable.org_logo_light
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .fillMaxSize()
+            .background(homeBg)
             .verticalScroll(rememberScrollState())
-            .padding(top = 30.dp, bottom = 24.dp)
+            .padding(top = 26.dp, bottom = 0.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
+            Image(
+                painter = painterResource(id = R.drawable.ic_shriradhakrishna_agni_logo),
+                contentDescription = stringResource(R.string.app_name),
+                colorFilter = if (grayscale) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
                 modifier = Modifier
-                    .size(92.dp)
+                    .size(96.dp)
                     .shadow(
                         elevation = 14.dp,
                         shape = CircleShape,
                         spotColor = if (grayscale) Color.Black else AgniEmber
                     )
                     .clip(CircleShape)
-                    .background(if (grayscale) MaterialTheme.colorScheme.surfaceVariant else AgniMaroon)
-                    .border(
-                        width = 2.dp,
-                        brush = if (grayscale) SolidColor(MaterialTheme.colorScheme.outline) else AgniIconGradientBrush,
-                        shape = CircleShape
-                    )
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_shri_agni_logo),
-                    contentDescription = stringResource(R.string.app_name),
-                    colorFilter = if (grayscale) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            )
 
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
@@ -1440,7 +1538,7 @@ private fun ShriHomeDashboard(
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(20.dp))
             OutlinedTextField(
                 value = homeQuery,
                 onValueChange = { updated -> homeQuery = updated },
@@ -1481,42 +1579,32 @@ private fun ShriHomeDashboard(
             )
 
             if (showQuickLinks) {
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(20.dp))
+                // Fixed clickable Shriradhakrishna Sarvam card pointing directly to /shriradhakrishna-sarvam/
                 Surface(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onNavigate(BuildConfig.SARVAM_URL)
+                    },
                     shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
                     border = BorderStroke(
                         width = 1.dp,
                         brush = if (grayscale) SolidColor(MaterialTheme.colorScheme.outline)
                         else Brush.horizontalGradient(listOf(AgniEmber, AgniGold, AgniCrimson))
                     ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 460.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable { onNavigate(BuildConfig.OFFICIAL_PORTAL) }
+                    modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (grayscale) SolidColor(MaterialTheme.colorScheme.primaryContainer)
-                                    else Brush.linearGradient(listOf(AgniEmber, AgniCrimson))
-                                )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Public,
-                                contentDescription = null,
-                                tint = if (grayscale) MaterialTheme.colorScheme.onPrimaryContainer else AgniGoldLight,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.eco_sarvam),
+                            contentDescription = "Shriradhakrishna Sarvam",
+                            colorFilter = if (grayscale) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
+                            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
+                        )
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -1527,7 +1615,7 @@ private fun ShriHomeDashboard(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "shriradhakrishnasharnam-informatics.github.io",
+                                text = "shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-sarvam",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -1543,27 +1631,89 @@ private fun ShriHomeDashboard(
                         )
                     }
                 }
+
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { showEcosystemStrip = !showEcosystemStrip }) {
+                    Text(
+                        text = if (showEcosystemStrip) "▲ ${stringResource(R.string.ecosystem_strip_title)}"
+                        else "▼ ${stringResource(R.string.ecosystem_strip_title)}",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                if (showEcosystemStrip) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            ecosystemApps.forEach { item ->
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .width(82.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            focusManager.clearFocus()
+                                            onNavigate(item.url)
+                                        }
+                                        .padding(6.dp)
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = if (item.title == "Portal") orgLogo else item.iconRes),
+                                        contentDescription = item.title,
+                                        colorFilter = if (grayscale) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
+                                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
-            Spacer(Modifier.height(28.dp))
-            Text(stringResource(R.string.brand_initiative), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(14.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = orgLogo),
+                    contentDescription = "Shriradhakrishnasharnam Informatics",
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(stringResource(R.string.brand_initiative), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
             TextButton(onClick = { onNavigate(BuildConfig.SOURCE_URL) }) {
                 Text(stringResource(R.string.source_code_label), style = MaterialTheme.typography.labelMedium)
             }
         }
 
-        if (!homePhotoDisabled) {
-            val isEdge = homePhotoStyle == HomepagePhotoStyle.EDGE_TO_EDGE
-            Spacer(Modifier.height(16.dp))
+        // Seamless blended Shriradhakrishna Sanctuary artwork (zero border, zero card clip, exact #fdf8f2 / #160e0a match!)
+        val showArtwork = wallpaperMode != HomepageWallpaperMode.MINIMAL && !homePhotoDisabled
+        if (showArtwork) {
+            Spacer(Modifier.height(8.dp))
             Box(
+                contentAlignment = Alignment.BottomCenter,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = if (isEdge) 0.dp else 24.dp)
-                    .widthIn(max = if (isEdge) 1600.dp else 640.dp)
-                    .let { if (isEdge) it else it.clip(RoundedCornerShape(20.dp)) }
+                    .widthIn(max = 780.dp)
                     .combinedClickable(onClick = {}, onLongClick = onPickHomePhoto)
             ) {
-                if (homePhotoBitmap != null) {
+                if (wallpaperMode == HomepageWallpaperMode.CUSTOM && homePhotoBitmap != null) {
                     Image(
                         bitmap = homePhotoBitmap,
                         contentDescription = stringResource(R.string.home_photo_title),
@@ -1572,10 +1722,11 @@ private fun ShriHomeDashboard(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
+                    val blendedRes = if (isDarkUi) R.drawable.shriradhakrishna_dark else R.drawable.shriradhakrishna_light
                     Image(
-                        painter = painterResource(id = R.drawable.default_agni_wallpaper),
+                        painter = painterResource(id = blendedRes),
                         contentDescription = stringResource(R.string.home_photo_title),
-                        contentScale = if (homePhotoScale == HomepagePhotoScale.FIT) ContentScale.Fit else ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         colorFilter = homePhotoFilter,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1588,7 +1739,7 @@ private fun ShriHomeDashboard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp)
+                    .height(120.dp)
                     .combinedClickable(onClick = {}, onLongClick = onPickHomePhoto)
             )
         }

@@ -83,9 +83,15 @@ import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.UpdateR
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.updater.UpdateChecker
 import kotlinx.coroutines.launch
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.res.painterResource
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.HomepageWallpaperMode
+
 /**
  * Full-screen modern Material 3 Expressive Settings destination with
- * live instant search filtering across all 5 grouped preference sections.
+ * live instant search filtering across General, Privacy and security,
+ * Advanced (Shriradhakrishna Agni Labs & Developer Settings), and About.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -110,6 +116,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var search by remember { mutableStateOf("") }
+    var showDeveloperScreen by remember { mutableStateOf(false) }
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var latestRelease by remember { mutableStateOf<UpdateReleaseInfo?>(null) }
@@ -119,6 +126,37 @@ fun SettingsScreen(
     val updateErrMsg = stringResource(R.string.update_error)
     val shaOkMsg = stringResource(R.string.sha_verified)
     val shaFailMsg = stringResource(R.string.sha_mismatch)
+
+    if (showDeveloperScreen) {
+        DeveloperSettingsScreen(
+            settings = settings,
+            onBack = { showDeveloperScreen = false },
+            onUpdateSettings = onUpdateSettings,
+            onOpenInternalUrl = { url ->
+                showDeveloperScreen = false
+                onBack()
+                onOpenUrl(url)
+            },
+            onOpenDevTools = {
+                showDeveloperScreen = false
+                onBack()
+                onOpenDevTools()
+            }
+        )
+        return
+    }
+
+    val isDark = when (settings.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val orgLogoRes = when {
+        settings.grayscaleMode && isDark -> R.drawable.org_logo_mono_dark
+        settings.grayscaleMode -> R.drawable.org_logo_mono
+        isDark -> R.drawable.org_logo_dark
+        else -> R.drawable.org_logo_light
+    }
 
     val q = search.trim().lowercase()
     fun matches(vararg keywords: String): Boolean =
@@ -171,15 +209,51 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.widthIn(max = 780.dp).fillMaxWidth()
                 ) {
-                    // 1. Appearance & Personalization
-                    if (matches("appearance", "language", "theme", "dark", "light", "grayscale", "e-ink", "homepage", "photo", "tab bar", "zoom", "font")) {
-                        SettingsGroupCard(title = stringResource(R.string.appearance_section)) {
+                    // 1. General (Search, Tabs, Language, Customize Homepage & Appearance)
+                    if (matches("general", "search", "desktop", "engine", "homepage", "wallpaper", "sanctuary", "minimal", "language", "theme", "dark", "light", "grayscale", "e-ink", "zoom", "tabs")) {
+                        SettingsGroupCard(title = stringResource(R.string.general_section)) {
                             Text(stringResource(R.string.language), style = MaterialTheme.typography.labelMedium)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(settings.languageTag == "en", { onLanguageChange("en") }, { Text("English") })
                                 FilterChip(settings.languageTag == "hi", { onLanguageChange("hi") }, { Text("हिन्दी") })
                                 FilterChip(settings.languageTag == "sa", { onLanguageChange("sa") }, { Text("संस्कृतम्") })
                             }
+                            HorizontalDivider()
+                            Text(stringResource(R.string.search_engine), style = MaterialTheme.typography.labelMedium)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SearchEngine.entries.forEach { engine ->
+                                    FilterChip(
+                                        selected = settings.searchEngine == engine,
+                                        onClick = { onUpdateSettings { it.copy(searchEngine = engine) } },
+                                        label = { Text(engine.label) }
+                                    )
+                                }
+                            }
+                            if (settings.searchEngine == SearchEngine.CUSTOM) {
+                                OutlinedTextField(
+                                    value = settings.customSearchUrl,
+                                    onValueChange = { url -> onUpdateSettings { it.copy(customSearchUrl = url) } },
+                                    label = { Text(stringResource(R.string.custom_search_hint)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            HorizontalDivider()
+                            Text(stringResource(R.string.auto_close_tabs_label), style = MaterialTheme.typography.labelMedium)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("never" to "Never", "1d" to "1 day", "1w" to "1 week", "1m" to "1 month").forEach { (id, lbl) ->
+                                    FilterChip(
+                                        selected = settings.autoCloseTabs == id,
+                                        onClick = { onUpdateSettings { it.copy(autoCloseTabs = id) } },
+                                        label = { Text(lbl) }
+                                    )
+                                }
+                            }
+                            SettingsSwitchItem(
+                                label = stringResource(R.string.desktop_experience_label),
+                                checked = settings.globalDesktopMode,
+                                onCheckedChange = { v -> onUpdateSettings { it.copy(globalDesktopMode = v) } }
+                            )
                             HorizontalDivider()
                             Text(stringResource(R.string.theme_mode), style = MaterialTheme.typography.labelMedium)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -227,7 +301,27 @@ fun SettingsScreen(
                                 checked = settings.showQuickLinks,
                                 onCheckedChange = { v -> onUpdateSettings { it.copy(showQuickLinks = v) } }
                             )
-                            Text(stringResource(R.string.home_photo_title), style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.home_wallpaper_mode_label), style = MaterialTheme.typography.labelMedium)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = settings.homepageWallpaperMode == HomepageWallpaperMode.SANCTUARY,
+                                    onClick = { onUpdateSettings { it.copy(homepageWallpaperMode = HomepageWallpaperMode.SANCTUARY, homePhotoDisabled = false) } },
+                                    label = { Text(stringResource(R.string.wallpaper_sanctuary)) }
+                                )
+                                FilterChip(
+                                    selected = settings.homepageWallpaperMode == HomepageWallpaperMode.MINIMAL,
+                                    onClick = { onUpdateSettings { it.copy(homepageWallpaperMode = HomepageWallpaperMode.MINIMAL, homePhotoDisabled = true) } },
+                                    label = { Text(stringResource(R.string.wallpaper_minimal)) }
+                                )
+                                FilterChip(
+                                    selected = settings.homepageWallpaperMode == HomepageWallpaperMode.CUSTOM,
+                                    onClick = {
+                                        onUpdateSettings { it.copy(homepageWallpaperMode = HomepageWallpaperMode.CUSTOM, homePhotoDisabled = false) }
+                                        if (settings.homePhotoPath.isNullOrBlank()) onPickHomePhoto()
+                                    },
+                                    label = { Text(stringResource(R.string.wallpaper_custom)) }
+                                )
+                            }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = onPickHomePhoto) {
                                     Icon(Icons.Outlined.Image, null, modifier = Modifier.size(16.dp))
@@ -241,19 +335,8 @@ fun SettingsScreen(
                                         Text(stringResource(R.string.home_photo_remove))
                                     }
                                 }
-                                if (!settings.homePhotoDisabled) {
-                                    TextButton(onClick = { onUpdateSettings { it.copy(homePhotoDisabled = true) } }) {
-                                        Text(stringResource(R.string.home_photo_hide))
-                                    }
-                                }
                             }
-                            if (!settings.homePhotoDisabled) {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(settings.homePhotoScale == HomepagePhotoScale.FIT, { onUpdateSettings { it.copy(homePhotoScale = HomepagePhotoScale.FIT) } }, { Text(stringResource(R.string.home_photo_fit)) })
-                                    FilterChip(settings.homePhotoScale == HomepagePhotoScale.FILL, { onUpdateSettings { it.copy(homePhotoScale = HomepagePhotoScale.FILL) } }, { Text(stringResource(R.string.home_photo_fill)) })
-                                    FilterChip(settings.homePhotoStyle == HomepagePhotoStyle.ROUNDED_CARD, { onUpdateSettings { it.copy(homePhotoStyle = HomepagePhotoStyle.ROUNDED_CARD) } }, { Text(stringResource(R.string.home_photo_rounded)) })
-                                    FilterChip(settings.homePhotoStyle == HomepagePhotoStyle.EDGE_TO_EDGE, { onUpdateSettings { it.copy(homePhotoStyle = HomepagePhotoStyle.EDGE_TO_EDGE) } }, { Text(stringResource(R.string.home_photo_edge)) })
-                                }
+                            if (settings.homepageWallpaperMode != HomepageWallpaperMode.MINIMAL && !settings.homePhotoDisabled) {
                                 Text("${stringResource(R.string.home_photo_dim)}: ${(settings.homePhotoDimAlpha * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
                                 Slider(
                                     value = settings.homePhotoDimAlpha,
@@ -281,38 +364,8 @@ fun SettingsScreen(
                         }
                     }
 
-                    // 2. General
-                    if (matches("general", "search", "desktop", "firefox", "engine", "homepage", "url")) {
-                        SettingsGroupCard(title = stringResource(R.string.search_section)) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SearchEngine.entries.forEach { engine ->
-                                    FilterChip(
-                                        selected = settings.searchEngine == engine,
-                                        onClick = { onUpdateSettings { it.copy(searchEngine = engine) } },
-                                        label = { Text(engine.label) }
-                                    )
-                                }
-                            }
-                            if (settings.searchEngine == SearchEngine.CUSTOM) {
-                                OutlinedTextField(
-                                    value = settings.customSearchUrl,
-                                    onValueChange = { url -> onUpdateSettings { it.copy(customSearchUrl = url) } },
-                                    label = { Text(stringResource(R.string.custom_search_hint)) },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            HorizontalDivider()
-                            SettingsSwitchItem(
-                                label = stringResource(R.string.desktop_firefox_experience),
-                                checked = settings.globalDesktopMode,
-                                onCheckedChange = { v -> onUpdateSettings { it.copy(globalDesktopMode = v) } }
-                            )
-                        }
-                    }
-
-                    // 3. Privacy, Security & VPN
-                    if (matches("privacy", "security", "vpn", "orbot", "tor", "wireguard", "proxy", "tracking", "https", "doh", "dns", "webrtc", "purge", "delete")) {
+                    // 2. Privacy and security
+                    if (matches("privacy", "security", "vpn", "orbot", "tor", "wireguard", "proxy", "tracking", "https", "doh", "dns", "webrtc", "purge", "delete", "screenshot", "autofill", "email")) {
                         SettingsGroupCard(title = stringResource(R.string.privacy_section)) {
                             SettingsNavRow(
                                 icon = Icons.Outlined.Shield,
@@ -329,12 +382,15 @@ fun SettingsScreen(
                             }
                             SettingsSwitchItem(stringResource(R.string.https_only), settings.httpsOnly) { v -> onUpdateSettings { it.copy(httpsOnly = v) } }
                             SettingsSwitchItem(stringResource(R.string.webrtc_hardening), settings.webRtcHardening) { v -> onUpdateSettings { it.copy(webRtcHardening = v) } }
+                            SettingsSwitchItem(stringResource(R.string.private_screenshot_block), settings.privateScreenshotBlock) { v -> onUpdateSettings { it.copy(privateScreenshotBlock = v) } }
                             Text(stringResource(R.string.doh_mode), style = MaterialTheme.typography.labelMedium)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(settings.dohMode == DoHMode.OFF, { onUpdateSettings { it.copy(dohMode = DoHMode.OFF) } }, { Text(stringResource(R.string.doh_off)) })
                                 FilterChip(settings.dohMode == DoHMode.INCREASED, { onUpdateSettings { it.copy(dohMode = DoHMode.INCREASED) } }, { Text(stringResource(R.string.doh_increased)) })
                                 FilterChip(settings.dohMode == DoHMode.MAX, { onUpdateSettings { it.copy(dohMode = DoHMode.MAX) } }, { Text(stringResource(R.string.doh_max)) })
                             }
+                            SettingsSwitchItem(stringResource(R.string.email_masks_label), settings.emailMasksEnabled) { v -> onUpdateSettings { it.copy(emailMasksEnabled = v) } }
+                            SettingsSwitchItem(stringResource(R.string.payment_autofill_label), settings.paymentAutofillEnabled) { v -> onUpdateSettings { it.copy(paymentAutofillEnabled = v) } }
                             SettingsSwitchItem(stringResource(R.string.delete_on_quit), settings.deleteOnQuit) { v -> onUpdateSettings { it.copy(deleteOnQuit = v) } }
                             OutlinedButton(onClick = onSessionPurge, modifier = Modifier.fillMaxWidth()) {
                                 Icon(Icons.Outlined.DeleteForever, null, tint = MaterialTheme.colorScheme.error)
@@ -344,27 +400,42 @@ fun SettingsScreen(
                         }
                     }
 
-                    // 4. Advanced & Developer
-                    if (matches("developer", "devtools", "extension", "xpi", "usb", "remote", "debug", "rdp", "crash")) {
+                    // 3. Advanced (Extensions, Shriradhakrishna Agni Labs, Developer Settings)
+                    if (matches("advanced", "labs", "developer", "devtools", "extension", "xpi", "usb", "remote", "debug", "ai", "summaries")) {
                         SettingsGroupCard(title = stringResource(R.string.advanced_dev_section)) {
                             SettingsNavRow(Icons.Outlined.Extension, stringResource(R.string.extensions), stringResource(R.string.extensions_themes_subtitle), onOpenExtensionsSheet)
                             HorizontalDivider()
-                            SettingsNavRow(Icons.Outlined.Code, stringResource(R.string.devtools), stringResource(R.string.devtools_subtitle_short), onOpenDevTools)
+                            Text(stringResource(R.string.agni_labs_title), fontWeight = FontWeight.SemiBold)
+                            SettingsSwitchItem(stringResource(R.string.page_summaries_label), settings.pageSummariesEnabled) { v -> onUpdateSettings { it.copy(pageSummariesEnabled = v) } }
+                            SettingsSwitchItem(stringResource(R.string.ai_controls_label), settings.aiControlsEnabled) { v -> onUpdateSettings { it.copy(aiControlsEnabled = v) } }
                             HorizontalDivider()
-                            SettingsSwitchItem(
-                                label = stringResource(R.string.devtools_remote_debug),
-                                checked = settings.remoteDebuggingEnabled,
-                                onCheckedChange = { v -> onUpdateSettings { it.copy(remoteDebuggingEnabled = v) } }
+                            SettingsNavRow(
+                                icon = Icons.Outlined.Code,
+                                title = stringResource(R.string.developer_settings_title),
+                                subtitle = if (settings.developerModeEnabled) stringResource(R.string.dev_status_enabled) else stringResource(R.string.dev_status_off),
+                                onClick = { showDeveloperScreen = true }
                             )
-                            Text(stringResource(R.string.devtools_remote_debug_desc), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
 
-                    // 5. About
+                    // 4. About (Upgraded icon + theme-matched org logo)
                     if (matches("about", "version", "geckoview", "update", "license", "source", "github")) {
                         SettingsGroupCard(title = stringResource(R.string.updates_section)) {
-                            Text("${stringResource(R.string.version_label)}: ${BuildConfig.VERSION_NAME}")
-                            Text("${stringResource(R.string.geckoview_label)}: ${BuildConfig.GECKOVIEW_VERSION}")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_shriradhakrishna_agni_logo),
+                                    contentDescription = stringResource(R.string.app_name),
+                                    modifier = Modifier.size(56.dp)
+                                )
+                                Column {
+                                    Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold)
+                                    Text("${stringResource(R.string.version_label)}: ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium)
+                                    Text("${stringResource(R.string.geckoview_label)}: ${BuildConfig.GECKOVIEW_VERSION}", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
                             Text("${stringResource(R.string.package_id_label)}: ${BuildConfig.APPLICATION_ID}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Button(
                                 enabled = !checkingUpdate,
@@ -408,10 +479,22 @@ fun SettingsScreen(
                                 ) { Text(stringResource(R.string.download_and_verify)) }
                             }
                             HorizontalDivider()
-                            Text(stringResource(R.string.brand_initiative), fontWeight = FontWeight.SemiBold)
-                            Text("License: GNU AGPLv3 • Mozilla GeckoView: MPL-2.0", style = MaterialTheme.typography.labelMedium)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = orgLogoRes),
+                                    contentDescription = "Shriradhakrishnasharnam Informatics",
+                                    modifier = Modifier.size(40.dp)
+                                )
+                                Column {
+                                    Text(stringResource(R.string.brand_initiative), fontWeight = FontWeight.SemiBold)
+                                    Text("License: GNU AGPLv3 • Mozilla GeckoView: MPL-2.0", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { onBack(); onOpenUrl(BuildConfig.OFFICIAL_PORTAL) }) {
+                                TextButton(onClick = { onBack(); onOpenUrl(BuildConfig.SARVAM_URL) }) {
                                     Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Shriradhakrishna Sarvam")

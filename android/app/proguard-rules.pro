@@ -10,7 +10,7 @@
 }
 
 # Keep app runtime, bridge, theme, crash, media, vpn, updater, and data model classes
--keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ShriAnveshakaAgniApp { *; }
+-keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ShriradhakrishnaAnveshakaAgniApp { *; }
 -keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.MainActivity { *; }
 -keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.** { *; }
 -keep class in.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.devtools.** { *; }

@@ -35,7 +35,7 @@ import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.SitePer
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.data.TabManager
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.BrowserScreen
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.components.CrashRecoveryDialog
-import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.theme.ShriAnveshakaAgniTheme
+import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.ui.theme.ShriradhakrishnaAnveshakaAgniTheme
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.vpn.VpnPrivacyManager
 import `in`.shriradhakrishnasharnam.shriradhakrishna.anveshaka.agni.vpn.WireGuardConfig
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +47,7 @@ import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var app: ShriAnveshakaAgniApp
+    private lateinit var app: ShriradhakrishnaAnveshakaAgniApp
     private var vpnManager: VpnPrivacyManager? = null
     private var tabManager: TabManager? = null
     private var pendingSitePermission by mutableStateOf<SitePermissionPrompt?>(null)
@@ -167,7 +167,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        app = application as ShriAnveshakaAgniApp
+        app = application as ShriradhakrishnaAnveshakaAgniApp
         vpnManager = VpnPrivacyManager(this)
         CrashLogger.lastScreen = "MainActivity"
         CrashLogger.lastAction = "onCreate"
@@ -181,7 +181,7 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             val settings by app.store.settings.collectAsState()
-            ShriAnveshakaAgniTheme(
+            ShriradhakrishnaAnveshakaAgniTheme(
                 themeMode = settings.themeMode,
                 grayscale = settings.grayscaleMode
             ) {
@@ -286,6 +286,13 @@ class MainActivity : AppCompatActivity() {
                                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
                             })
                             finish()
+                        },
+                        onQuitApp = {
+                            if (app.store.settings.value.deleteOnQuit) {
+                                runCatching { tm.nuclearSessionPurge("") }
+                            }
+                            runCatching { tm.shutdown() }
+                            finishAndRemoveTask()
                         },
                         onToast = { msg -> toast(msg) }
                     )

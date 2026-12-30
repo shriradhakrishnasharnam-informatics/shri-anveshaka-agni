@@ -32,11 +32,11 @@ Both browsers use distinct Android package IDs and install/run **side-by-side** 
 
 1. **Adaptive Phone & Tablet UX** — Desktop-style top horizontal tab strip and full toolbar on `sw600dp+` tablets/landscape; thumb-friendly bottom omnibox and tab grid drawer on phones.
 2. **Native Firefox WebExtension Support (`.xpi` & AMO)** — Install, audit permissions, enable/disable, open popups/options, and remove standard Firefox add-ons (`uBlock Origin`, `NoScript`, `Dark Reader`, custom MV2/MV3 `.xpi` packages) from `addons.mozilla.org` or local storage.
-3. **Desktop-Grade On-Device DevTools + Firefox Remote Debugging** —
-   - `android/scripts/fetch-devtools-assets.sh` fetches and trims official Chrome DevTools Frontend + `chobitsu` under 35 MB during CI/build.
-   - `DevToolsBridgeServer.kt` serves `assets/devtools/` over `127.0.0.1` with RFC 6455 WebSocket pairing per tab and `/json/list`.
-   - Built-in privileged GeckoView WebExtension (`shri-devtools-agent`) hooks `webRequest`, `cookies`, `DOM`, `CSS`, `Overlay`, `Runtime/Console`, `Page`, and `DOMStorage`.
-   - Resizable bottom/side split-screen pane on tablets and dedicated DevTools tab on phones, plus toggleable native Firefox USB/Wi-Fi remote debugging.
+3. **Desktop-Grade On-Device Shriradhakrishna DevTools + Remote Debugging** —
+   - `android/scripts/fetch-devtools-assets.sh` fetches and trims DevTools Frontend + `chobitsu` under 35 MB during CI/build.
+   - `ShriradhakrishnaDevToolsLocalServer.kt` serves `assets/devtools/` over `127.0.0.1` with RFC 6455 WebSocket pairing per tab and `/json/list`.
+   - Built-in privileged GeckoView WebExtension (`shriradhakrishna-devtools-agent`) hooks `webRequest`, `cookies`, `DOM`, `CSS`, `Overlay`, `Runtime/Console`, `Page`, and `DOMStorage`.
+   - Resizable bottom/side split-screen pane on tablets and dedicated DevTools tab on phones, plus toggleable native GeckoView USB/Wi-Fi remote debugging (strictly gated OFF by default under Settings → Advanced → Developer Settings).
 4. **Privacy Hardening & Nuclear Session Purge** — Strict Enhanced Tracking Protection, HTTPS-Only mode, DNS-over-HTTPS (DoH), WebRTC IP leak protection, per-site permission prompts, JSON Bookmark Export/Import, built-in Download Manager, and 1-tap **Session Purge** wiping tabs, cookies, cache, history, DOM storage, and IndexedDB.
 5. **Trilingual UI (`hi` / `en` / `sa`) & Accessibility** — Full English, Hindi (`श्रीराधाकृष्ण अन्वेषक अग्नि`), and Classical Sanskrit (`श्रीराधाकृष्ण-अन्वेषक-अग्निः`) resources with `AppCompatDelegate.setApplicationLocales`, Light/Dark modes, and high-contrast Grayscale legibility.
 6. **Automated Upstream GeckoView Updates & Obtainium** — Daily workflow checks Mozilla Maven metadata (`check-geckoview.sh`): patch/security point-releases bump `android/gradle/libs.versions.toml` and immediately publish a new GitHub Release + `SHA256SUMS.txt`; major milestone jumps open a labeled PR (`geckoview-update`) with automated compile verification.

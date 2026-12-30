@@ -36,7 +36,7 @@ object UpdateChecker {
                 connectTimeout = 10_000
                 readTimeout = 12_000
                 setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("User-Agent", "ShriAnveshakaAgni/${BuildConfig.VERSION_NAME}")
+                setRequestProperty("User-Agent", "ShriradhakrishnaAnveshakaAgni/${BuildConfig.VERSION_NAME}")
             }
             val body = try {
                 val code = conn.responseCode

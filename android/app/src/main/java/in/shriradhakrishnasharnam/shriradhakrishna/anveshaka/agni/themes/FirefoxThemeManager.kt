@@ -79,7 +79,7 @@ data class AgniFirefoxTheme(
     companion object {
         val DEFAULT = AgniFirefoxTheme(
             id = "default",
-            name = "Shri Agni Default",
+            name = "Shriradhakrishna Anveshaka Agni Default",
             isDefault = true
         )
     }
@@ -93,8 +93,26 @@ sealed class XpiInspectionResult {
 
 class FirefoxThemeManager(private val context: Context) {
 
-    private val prefs: SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = run {
+        val next = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (next.all.isEmpty()) {
+            val legacy = context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+            if (legacy.all.isNotEmpty()) {
+                val ed = next.edit()
+                legacy.all.forEach { (k, v) ->
+                    when (v) {
+                        is Boolean -> ed.putBoolean(k, v)
+                        is Int -> ed.putInt(k, v)
+                        is Long -> ed.putLong(k, v)
+                        is Float -> ed.putFloat(k, v)
+                        is String -> ed.putString(k, v)
+                    }
+                }
+                ed.apply()
+            }
+        }
+        next
+    }
     private val themesRoot: File = File(context.filesDir, "themes").apply { mkdirs() }
     private val indexFile: File = File(themesRoot, "themes_index.json")
 
@@ -510,7 +528,8 @@ class FirefoxThemeManager(private val context: Context) {
 
     companion object {
         private const val TAG = "FirefoxThemeManager"
-        private const val PREFS_NAME = "shri_anveshaka_agni_themes"
+        private const val PREFS_NAME = "shriradhakrishna_anveshaka_agni_themes"
+        private const val LEGACY_PREFS_NAME = "shri_anveshaka_agni_themes"
         private const val KEY_ACTIVE_THEME_ID = "active_theme_id"
         private const val MAX_ARCHIVE_BYTES = 25L * 1024L * 1024L
         private const val MAX_SINGLE_ENTRY_BYTES = 10L * 1024L * 1024L

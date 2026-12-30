@@ -58,6 +58,7 @@ android {
         buildConfigField("String", "GECKOVIEW_VERSION", "\"$geckoViewVersion\"")
         buildConfigField("String", "GITHUB_REPO", "\"shriradhakrishnasharnam-informatics/shriradhakrishna-anveshaka-agni\"")
         buildConfigField("String", "OFFICIAL_PORTAL", "\"https://shriradhakrishnasharnam-informatics.github.io/\"")
+        buildConfigField("String", "SARVAM_URL", "\"https://shriradhakrishnasharnam-informatics.github.io/shriradhakrishna-sarvam/\"")
         buildConfigField("String", "SOURCE_URL", "\"https://github.com/shriradhakrishnasharnam-informatics/shriradhakrishna-anveshaka-agni\"")
     }
 
@@ -150,4 +151,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.mozilla.geckoview)
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

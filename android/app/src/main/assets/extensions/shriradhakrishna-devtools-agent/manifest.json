@@ -1,11 +1,11 @@
 {
   "manifest_version": 2,
   "name": "Shriradhakrishna Anveshaka Agni Engine Bridge",
-  "version": "2.1.0",
-  "description": "Privileged built-in GeckoView extension powering full on-device Desktop DevTools (chobitsu CDP), AMO desktop theme installer, proxy routing, zoom, offline Reader Mode (Readability.js), and high-contrast grayscale.",
+  "version": "2.2.0",
+  "description": "Privileged built-in GeckoView extension powering Shriradhakrishna DevTools (chobitsu CDP + hardened Runtime.evaluate bridge), AMO desktop theme installer, proxy routing, zoom, offline Reader Mode (Readability.js), and high-contrast grayscale.",
   "browser_specific_settings": {
     "gecko": {
-      "id": "shri-devtools-agent@shriradhakrishnasharnam.in",
+      "id": "shriradhakrishna-devtools-agent@shriradhakrishnasharnam.in",
       "strict_min_version": "115.0"
     }
   },

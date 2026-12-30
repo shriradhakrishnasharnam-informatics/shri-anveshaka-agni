@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ShriAnveshakaAgni" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="Theme.ShriradhakrishnaAnveshakaAgni" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/shri_vermilion</item>
         <item name="colorPrimaryDark">@color/shri_magenta</item>
         <item name="colorAccent">@color/shri_saffron</item>

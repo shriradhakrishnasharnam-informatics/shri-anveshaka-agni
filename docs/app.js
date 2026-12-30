@@ -437,7 +437,7 @@
     document.getElementById("mvMv2Btn").addEventListener("click", () => {
       document.getElementById("mvInput").value = JSON.stringify({
         manifest_version: 2,
-        name: "Shri Sample Extension",
+        name: "Shriradhakrishna Sample Extension",
         version: "1.0.0",
         browser_specific_settings: {
           gecko: { id: "sample@shriradhakrishnasharnam.in", strict_min_version: "115.0" },
@@ -451,7 +451,7 @@
     document.getElementById("mvMv3Btn").addEventListener("click", () => {
       document.getElementById("mvInput").value = JSON.stringify({
         manifest_version: 3,
-        name: "Shri Sample MV3 Extension",
+        name: "Shriradhakrishna Sample MV3 Extension",
         version: "1.0.0",
         browser_specific_settings: {
           gecko: { id: "sample-mv3@shriradhakrishnasharnam.in", strict_min_version: "128.0" },

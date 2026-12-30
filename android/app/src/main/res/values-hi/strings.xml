@@ -56,10 +56,10 @@
     <string name="devtools_dock_bottom">नीचे डॉक करें</string>
     <string name="devtools_dock_side">बगल में डॉक करें</string>
     <string name="devtools_back_to_page">पृष्ठ पर वापस जाएँ</string>
-    <string name="devtools_remote_debug">फ़ायरफ़ॉक्स रिमोट डिबगिंग (USB/Wi-Fi)</string>
-    <string name="devtools_remote_debug_desc">डेस्कटॉप फ़ायरफ़ॉक्स निरीक्षण के लिए गेकोव्यू रिमोट डिबगिंग सक्षम करें।</string>
-    <string name="devtools_bridge_status">स्थानीय CDP ब्रिज</string>
-    <string name="devtools_assets_missing">इस बिल्ड में बंडल किए गए Chrome DevTools Frontend एसेट्स उपलब्ध नहीं हैं। अंतर्निहित एजेंट और फ़ायरफ़ॉक्स रिमोट डिबगिंग सक्रिय हैं।</string>
+    <string name="devtools_remote_debug">गेकोव्यू रिमोट डिबगिंग (USB/Wi-Fi)</string>
+    <string name="devtools_remote_debug_desc">डेस्कटॉप निरीक्षण के लिए गेकोव्यू रिमोट डिबगिंग सक्षम करें।</string>
+    <string name="devtools_bridge_status">श्रीराधाकृष्ण डेवटूल्स ब्रिज</string>
+    <string name="devtools_assets_missing">इस बिल्ड में बंडल किए गए डेवटूल्स फ़्रंटएंड एसेट्स उपलब्ध नहीं हैं। अंतर्निहित श्रीराधाकृष्ण डेवटूल्स एजेंट और रिमोट डिबगिंग सक्रिय हैं।</string>
 
     <string name="session_purge">सत्र शुद्धि (Session Purge)</string>
     <string name="session_purge_desc">सभी टैब बंद करें और कुकीज़, कैश, इतिहास, DOM स्टोरेज व IndexedDB साफ़ करें।</string>
@@ -155,7 +155,7 @@
     <string name="crash_log_copied">क्रैश लॉग क्लिपबोर्ड पर कॉपी हो गया</string>
     <string name="crash_log_saved">क्रैश लॉग सहेजा गया: %1$s</string>
     <string name="crash_log_save_failed">लॉग सहेजा नहीं जा सका: %1$s</string>
-    <string name="safe_mode_banner">सुरक्षित मोड सक्रिय — एक्सटेंशन, CDP ब्रिज व कस्टम थीम रोके गए हैं</string>
+    <string name="safe_mode_banner">सुरक्षित मोड सक्रिय — एक्सटेंशन, श्रीराधाकृष्ण डेवटूल्स व कस्टम थीम रोके गए हैं</string>
     <string name="exit_safe_mode">सामान्य पुनःप्रारंभ</string>
 
     <string name="tab_crashed_title">यह टैब अप्रत्याशित रूप से रुक गया</string>
@@ -185,7 +185,7 @@
     <string name="browse_firefox_themes">फ़ायरफ़ॉक्स थीम्स ब्राउज़ करें</string>
     <string name="install_theme_xpi">डिवाइस से थीम (.xpi) इंस्टॉल करें</string>
     <string name="installed_themes">इंस्टॉल की गई थीम्स</string>
-    <string name="reset_default_theme">डिफ़ॉल्ट अग्नि थीम पर रीसेट करें</string>
+    <string name="reset_default_theme">मूल श्रीराधाकृष्ण अन्वेषक अग्नि थीम पर रीसेट करें</string>
     <string name="apply_theme">लागू करें</string>
     <string name="theme_active_badge">सक्रिय</string>
     <string name="no_themes_installed">अभी कोई फ़ायरफ़ॉक्स थीम इंस्टॉल नहीं है। AMO से स्टैटिक .xpi थीम डाउनलोड करें या अपने डिवाइस से चुनें।</string>
@@ -193,7 +193,7 @@
     <string name="firefox_themes_compat_note">स्टैटिक डेस्कटॉप फ़ायरफ़ॉक्स .xpi थीम्स (manifest "theme") सीधे मूल टैब बार, टूलबार, URL पिल और स्टेटस बार पर लागू होती हैं। केवल JS-आधारित dynamic browser.theme.update() थीम्स का समर्थन Android पर सीमित है।</string>
     <string name="theme_applied_toast">थीम लागू हुई: %1$s</string>
     <string name="theme_install_failed">थीम इंस्टॉल विफल: %1$s</string>
-    <string name="theme_reset_done">डिफ़ॉल्ट श्री अग्नि थीम पुनः लागू हो गई</string>
+    <string name="theme_reset_done">डिफ़ॉल्ट श्रीराधाकृष्ण अन्वेषक अग्नि थीम पुनः लागू हो गई</string>
 
     <string name="history">इतिहास</string>
     <string name="no_history">अभी कोई ब्राउज़िंग इतिहास नहीं है।</string>
@@ -257,4 +257,42 @@
     <string name="vpn_site_rule">प्रति-साइट नियम</string>
     <string name="vpn_verify_ip">एग्जिट IP सत्यापित करें</string>
     <string name="vpn_check_now">अभी जाँचें</string>
+
+    <string name="launcher_app_name">श्रीराधाकृष्ण\nअन्वेषक अग्नि</string>
+    <string name="general_section">सामान्य</string>
+    <string name="auto_close_tabs_label">निष्क्रिय टैब स्वतः बंद करें</string>
+    <string name="desktop_experience_label">डेस्कटॉप साइट अनुभव (वैश्विक UA)</string>
+    <string name="home_wallpaper_mode_label">होम चित्र मोड</string>
+    <string name="wallpaper_sanctuary">श्रीराधाकृष्ण धाम (मूल)</string>
+    <string name="wallpaper_minimal">सादा न्यूनतम पृष्ठभूमि</string>
+    <string name="wallpaper_custom">कस्टम छवि</string>
+    <string name="private_screenshot_block">संवेदनशील दृश्यों में स्क्रीनशॉट रोकें</string>
+    <string name="email_masks_label">ईमेल उपनाम सहायक (स्थानीय)</string>
+    <string name="payment_autofill_label">भुगतान ऑटोफ़िल संकेत</string>
+    <string name="agni_labs_title">श्रीराधाकृष्ण अग्नि प्रयोगशाला</string>
+    <string name="page_summaries_label">प्रायोगिक पृष्ठ सारांश</string>
+    <string name="ai_controls_label">स्थानीय AI नियंत्रण</string>
+    <string name="developer_settings_title">डेवलपर सेटिंग्स</string>
+    <string name="dev_status_off">बंद (मूल — सुरक्षित)</string>
+    <string name="dev_status_enabled">सक्रिय</string>
+    <string name="dev_master_switch">डेवलपर सेटिंग्स सक्षम करें</string>
+    <string name="dev_master_desc">आंतरिक agni:// पृष्ठ, ऑन-डिवाइस डेवटूल्स व USB/Wi-Fi रिमोट डिबगिंग अनलॉक करें।</string>
+    <string name="dev_allow_internal_urls">आंतरिक URL अनुमति दें (agni:// व about:config)</string>
+    <string name="dev_allow_internal_urls_desc">agni://version, flags, config, support, networking व memory खोलने दें।</string>
+    <string name="dev_show_devtools">ऑन-डिवाइस श्रीराधाकृष्ण डेवटूल्स</string>
+    <string name="dev_show_devtools_desc">मेनू व टूलबार में श्रीराधाकृष्ण डेवटूल्स दिखाएँ।</string>
+    <string name="dev_internal_shortcuts">आंतरिक नैदानिक पृष्ठ</string>
+    <string name="srk_devtools_title">श्रीराधाकृष्ण डेवटूल्स</string>
+    <string name="passwords_label">पासवर्ड</string>
+    <string name="local_profile_backup">स्थानीय प्रोफ़ाइल व बैकअप</string>
+    <string name="local_profile_backup_sub">ऑफ़लाइन JSON निर्यात/आयात — कोई क्लाउड खाता नहीं</string>
+    <string name="quit_app">श्रीराधाकृष्ण अन्वेषक अग्नि बंद करें</string>
+    <string name="site_info_title">साइट जानकारी</string>
+    <string name="site_connection_secure">कनेक्शन सुरक्षित है (HTTPS / TLS)</string>
+    <string name="site_connection_not_secure">कनेक्शन असुरक्षित है</string>
+    <string name="certificate_details">प्रमाणपत्र विवरण</string>
+    <string name="certificate_unavailable">कोई TLS प्रमाणपत्र उपलब्ध नहीं</string>
+    <string name="site_permissions_summary">अनुमतियाँ वैश्विक संकेत नीति का पालन करती हैं।</string>
+    <string name="clear_site_data">कुकीज़ व साइट डेटा साफ़ करें</string>
+    <string name="ecosystem_strip_title">श्रीराधाकृष्ण सॉफ्टवेयर इकोसिस्टम</string>
 </resources>

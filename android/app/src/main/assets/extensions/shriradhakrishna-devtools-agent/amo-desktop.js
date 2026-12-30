@@ -43,19 +43,19 @@
 
   const LABELS = {
     en: {
-      install: "Install Theme in Agni",
-      installing: "Installing in Agni…",
-      hint: "Desktop Firefox static theme detected"
+      install: "Install Theme in Shriradhakrishna Anveshaka Agni",
+      installing: "Installing theme…",
+      hint: "Static browser theme (.xpi) detected"
     },
     hi: {
-      install: "अग्नि में थीम इंस्टॉल करें",
-      installing: "अग्नि में इंस्टॉल हो रही है…",
-      hint: "डेस्कटॉप फ़ायरफ़ॉक्स स्टैटिक थीम मिली"
+      install: "श्रीराधाकृष्ण अन्वेषक अग्नि में थीम इंस्टॉल करें",
+      installing: "थीम इंस्टॉल हो रही है…",
+      hint: "स्टैटिक ब्राउज़र थीम (.xpi) मिली"
     },
     sa: {
-      install: "अग्नौ वर्णयोजनां संस्थापयतु",
-      installing: "अग्नौ संस्थाप्यते…",
-      hint: "डेस्कटॉप्-फ़ायरफ़ॉक्स-स्थिर-वर्णयोजना दृष्टा"
+      install: "श्रीराधाकृष्ण-अन्वेषक-अग्नौ वर्णयोजनां संस्थापयतु",
+      installing: "वर्णयोजना संस्थाप्यते…",
+      hint: "स्थिरा ब्राउज़र-वर्णयोजना (.xpi) दृष्टा"
     }
   };
 

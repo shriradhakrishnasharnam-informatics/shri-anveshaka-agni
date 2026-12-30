@@ -86,10 +86,12 @@ fun OverflowMenuSheet(
     grayscaleMode: Boolean,
     vpnBadgeText: String,
     vpnActive: Boolean,
+    showDevTools: Boolean,
     onDismiss: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenPasswords: () -> Unit,
     onNewTab: () -> Unit,
     onZoomOut: () -> Unit,
     onZoomReset: () -> Unit,
@@ -101,11 +103,14 @@ fun OverflowMenuSheet(
     onToggleFind: () -> Unit,
     onOpenVpn: () -> Unit,
     onOpenExtensions: () -> Unit,
+    onOpenLocalBackup: () -> Unit,
+    onOpenCustomizeHome: () -> Unit,
     onOpenDevTools: () -> Unit,
     onCopyUrl: () -> Unit,
     onShareUrl: () -> Unit,
     onOpenSettings: () -> Unit,
-    onSessionPurge: () -> Unit
+    onSessionPurge: () -> Unit,
+    onQuitApp: () -> Unit
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -131,9 +136,9 @@ fun OverflowMenuSheet(
                 tonalElevation = 8.dp,
                 shadowElevation = 14.dp,
                 modifier = Modifier
-                    .widthIn(max = 410.dp)
+                    .widthIn(max = 420.dp)
                     .fillMaxWidth()
-                    .heightIn(max = 680.dp)
+                    .heightIn(max = 720.dp)
                     .clickable(enabled = false) {}
             ) {
                 Column(
@@ -152,7 +157,24 @@ fun OverflowMenuSheet(
                             .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                     )
 
-                    // Top 4 equal quick tiles (History | Bookmarks | Downloads | New Tab)
+                    // Top featured Extensions pill
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { onDismiss(); onOpenExtensions() }
+                    ) {
+                        MenuFeatureRow(
+                            icon = Icons.Outlined.Extension,
+                            title = stringResource(R.string.extensions_and_themes),
+                            subtitle = stringResource(R.string.extensions_themes_subtitle),
+                            onClick = { onDismiss(); onOpenExtensions() }
+                        )
+                    }
+
+                    // 4-column quick tiles: History | Bookmarks | Downloads | Passwords
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -166,8 +188,8 @@ fun OverflowMenuSheet(
                         QuickMenuTile(Icons.Outlined.Download, stringResource(R.string.downloads), Modifier.weight(1f)) {
                             onDismiss(); onOpenDownloads()
                         }
-                        QuickMenuTile(Icons.Outlined.Add, stringResource(R.string.new_tab), Modifier.weight(1f)) {
-                            onDismiss(); onNewTab()
+                        QuickMenuTile(Icons.Outlined.Shield, stringResource(R.string.passwords_label), Modifier.weight(1f)) {
+                            onDismiss(); onOpenPasswords()
                         }
                     }
 
@@ -249,6 +271,12 @@ fun OverflowMenuSheet(
                             leadingIcon = { Icon(Icons.Outlined.FindInPage, null, modifier = Modifier.size(16.dp)) },
                             label = { Text(stringResource(R.string.find_in_page)) }
                         )
+                        FilterChip(
+                            selected = false,
+                            onClick = { onDismiss(); onNewTab() },
+                            leadingIcon = { Icon(Icons.Outlined.Add, null, modifier = Modifier.size(16.dp)) },
+                            label = { Text(stringResource(R.string.new_tab)) }
+                        )
                     }
 
                     // Featured grouped rows card
@@ -267,22 +295,32 @@ fun OverflowMenuSheet(
                             )
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                             MenuFeatureRow(
-                                icon = Icons.Outlined.Extension,
-                                title = stringResource(R.string.extensions_and_themes),
-                                subtitle = stringResource(R.string.extensions_themes_subtitle),
-                                onClick = { onDismiss(); onOpenExtensions() }
+                                icon = Icons.Outlined.Bookmark,
+                                title = stringResource(R.string.local_profile_backup),
+                                subtitle = stringResource(R.string.local_profile_backup_sub),
+                                onClick = { onDismiss(); onOpenLocalBackup() }
                             )
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
                             MenuFeatureRow(
-                                icon = Icons.Outlined.Code,
-                                title = stringResource(R.string.devtools),
-                                subtitle = stringResource(R.string.devtools_subtitle_short),
-                                onClick = { onDismiss(); onOpenDevTools() }
+                                icon = Icons.Outlined.LightMode,
+                                title = stringResource(R.string.customize_homepage),
+                                subtitle = stringResource(R.string.home_photo_title),
+                                onClick = { onDismiss(); onOpenCustomizeHome() }
                             )
+                            // Shriradhakrishna DevTools row ONLY shown when Developer Settings toggle is ON!
+                            if (showDevTools) {
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                                MenuFeatureRow(
+                                    icon = Icons.Outlined.Code,
+                                    title = stringResource(R.string.srk_devtools_title),
+                                    subtitle = stringResource(R.string.devtools_subtitle_short),
+                                    onClick = { onDismiss(); onOpenDevTools() }
+                                )
+                            }
                         }
                     }
 
-                    // Compact Copy & Share row
+                    // Compact Copy / Share / Settings row
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         QuickMenuTile(Icons.Outlined.ContentCopy, stringResource(R.string.copy_url), Modifier.weight(1f)) {
                             onDismiss(); onCopyUrl()
@@ -295,23 +333,48 @@ fun OverflowMenuSheet(
                         }
                     }
 
-                    // Destructive Session Purge (separated cleanly)
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { onDismiss(); onSessionPurge() }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(vertical = 12.dp)
+                    // Separated Session Purge & Quit Shriradhakrishna Anveshaka Agni row
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onDismiss(); onSessionPurge() }
                         ) {
-                            Icon(Icons.Outlined.DeleteForever, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.session_purge), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp)
+                            ) {
+                                Icon(Icons.Outlined.DeleteForever, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.session_purge), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onDismiss(); onQuitApp() }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp)
+                            ) {
+                                Text(
+                                    stringResource(R.string.quit_app),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }

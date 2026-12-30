@@ -1,7 +1,7 @@
 /*
- * Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
- * Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
- *
+ * Shriradhakrishnasharnam Informatics — Shriradhakrishna Software Ecosystem
+ * Copyright (C) 2026 Shriradhakrishnasharnam Informatics
+ * Founder: B. R. Shriradhakrishnasharnam
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
  */
@@ -30,9 +30,9 @@ import java.util.concurrent.Executors
  * Serves chii_app.html (chobitsu-compatible Chrome DevTools Frontend) with:
  * - Storage.length shim for Chromium 135+ / Android 16 System WebView
  * - Automatic en-US.json locale fallback for non-US tablet locales
- * - /cdp WebSocket bridge to GeckoView's shri-devtools-agent
+ * - /cdp WebSocket bridge to GeckoView's shriradhakrishna-devtools-agent
  */
-class ShriDevToolsLocalServer(
+class ShriradhakrishnaDevToolsLocalServer(
     private val context: Context,
     private val assetRoot: String = "devtools",
     private val onCdpFromFrontend: (String) -> Unit

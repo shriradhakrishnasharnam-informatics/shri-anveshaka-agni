@@ -35,9 +35,9 @@ private val LightColors = lightColorScheme(
     secondary = ShriSaffron,
     onSecondary = Color(0xFF2B1700),
     tertiary = ShriMagenta,
-    background = Color(0xFFFFFBF7),
+    background = Color(0xFFFDF8F2),
     onBackground = Color(0xFF1D1512),
-    surface = Color(0xFFFFF8F2),
+    surface = Color(0xFFFDF8F2),
     onSurface = Color(0xFF1D1512),
     surfaceVariant = Color(0xFFF3E6DC),
     onSurfaceVariant = Color(0xFF53433B),
@@ -52,11 +52,11 @@ private val DarkColors = darkColorScheme(
     secondary = ShriGold,
     onSecondary = Color(0xFF332600),
     tertiary = Color(0xFFF48FB1),
-    background = Color(0xFF141110),
+    background = Color(0xFF160E0A),
     onBackground = Color(0xFFF6ECE6),
-    surface = Color(0xFF1C1715),
+    surface = Color(0xFF160E0A),
     onSurface = Color(0xFFF6ECE6),
-    surfaceVariant = Color(0xFF2D2521),
+    surfaceVariant = Color(0xFF281D17),
     onSurfaceVariant = Color(0xFFD7C6BC),
     outline = Color(0xFF9C887D)
 )
@@ -122,7 +122,7 @@ private val ShriTypography = Typography(
 )
 
 @Composable
-fun ShriAnveshakaAgniTheme(
+fun ShriradhakrishnaAnveshakaAgniTheme(
     themeMode: ThemeMode,
     grayscale: Boolean,
     content: @Composable () -> Unit

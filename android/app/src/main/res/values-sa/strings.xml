@@ -56,10 +56,10 @@
     <string name="devtools_dock_bottom">अधः योजयतु</string>
     <string name="devtools_dock_side">पार्श्वे योजयतु</string>
     <string name="devtools_back_to_page">पृष्ठं प्रति प्रत्यागच्छतु</string>
-    <string name="devtools_remote_debug">फ़ायरफ़ॉक्स-दूरस्थ-दोषनिवारणम् (USB/Wi-Fi)</string>
-    <string name="devtools_remote_debug_desc">डेस्कटॉप्-फ़ायरफ़ॉक्स-निरीक्षणाय गेकोव्यू-दूरस्थ-दोषनिवारणं सक्रियं करोतु।</string>
-    <string name="devtools_bridge_status">स्थानीयः CDP सेतुः</string>
-    <string name="devtools_assets_missing">अस्मिन् निर्माणे Chrome DevTools Frontend संचयः न लभ्यते। अन्तर्निहितः सहायकः तथा दूरस्थ-दोषनिवारणं सक्रियम् अस्ति।</string>
+    <string name="devtools_remote_debug">गेकोव्यू-दूरस्थ-दोषनिवारणम् (USB/Wi-Fi)</string>
+    <string name="devtools_remote_debug_desc">डेस्कटॉप्-निरीक्षणाय गेकोव्यू-दूरस्थ-दोषनिवारणं सक्रियं करोतु।</string>
+    <string name="devtools_bridge_status">श्रीराधाकृष्ण-डेवटूल्स्-सेतुः</string>
+    <string name="devtools_assets_missing">अस्मिन् निर्माणे डेवटूल्स्-संञ्चयः न लभ्यते। अन्तर्निहितः श्रीराधाकृष्ण-डेवटूल्स्-सहायकः दूरस्थ-दोषनिवारणं च सक्रियम् अस्ति।</string>
 
     <string name="session_purge">सत्रशुद्धिः (Session Purge)</string>
     <string name="session_purge_desc">सर्वान् पटान् पिदधातु तथा कुकीज्, कैश, इतिवृत्तं, DOM संचयं, IndexedDB च मार्जयतु।</string>
@@ -155,7 +155,7 @@
     <string name="crash_log_copied">दोष-अभिलेखः क्लिपबोर्डे प्रतिलिखितः</string>
     <string name="crash_log_saved">दोष-अभिलेखः संरक्षितः: %1$s</string>
     <string name="crash_log_save_failed">अभिलेख-संरक्षणं विफलम्: %1$s</string>
-    <string name="safe_mode_banner">सुरक्षित-प्रणाली सक्रिया — विस्ताराः, CDP सेतुः, कस्टम्-वर्णयोजना च स्थगिताः</string>
+    <string name="safe_mode_banner">सुरक्षित-प्रणाली सक्रिया — विस्ताराः, श्रीराधाकृष्ण-डेवटूल्स्, कस्टम्-वर्णयोजना च स्थगिताः</string>
     <string name="exit_safe_mode">सामान्यं पुनःप्रारभताम्</string>
 
     <string name="tab_crashed_title">अयं पटः अनपेक्षिततया स्थगितः</string>
@@ -185,7 +185,7 @@
     <string name="browse_firefox_themes">फ़ायरफ़ॉक्स-वर्णयोजनाः अन्विष्यताम्</string>
     <string name="install_theme_xpi">यन्त्रात् वर्णयोजनां (.xpi) संस्थापयतु</string>
     <string name="installed_themes">संस्थापिताः वर्णयोजनाः</string>
-    <string name="reset_default_theme">मूल-अग्नि-वर्णयोजनां पुनःस्थापयतु</string>
+    <string name="reset_default_theme">मूल-श्रीराधाकृष्ण-अन्वेषक-अग्नि-वर्णयोजनां पुनःस्थापयतु</string>
     <string name="apply_theme">प्रयोजयतु</string>
     <string name="theme_active_badge">सक्रियम्</string>
     <string name="no_themes_installed">अद्यापि कापि फ़ायरफ़ॉक्स-वर्णयोजना न संस्थापिता। AMO तः स्थिरां .xpi वर्णयोजनां अवतारयतु वा यन्त्रात् चिनुत।</string>
@@ -193,7 +193,7 @@
     <string name="firefox_themes_compat_note">स्थिराः डेस्कटॉप्-फ़ायरफ़ॉक्स .xpi वर्णयोजनाः (manifest "theme") पट-पट्टिकां, उपकरण-पट्टिकां, URL-पेटिकां, स्थिति-पट्टिकां च रञ्जयन्ति। केवल-JS गतिशीलाः browser.theme.update() वर्णयोजनाः Android मध्ये सीमिताः सन्ति।</string>
     <string name="theme_applied_toast">वर्णयोजना प्रयुक्ता: %1$s</string>
     <string name="theme_install_failed">वर्णयोजना-संस्थापनं विफलम्: %1$s</string>
-    <string name="theme_reset_done">मूल-श्री-अग्नि-वर्णयोजना पुनःस्थापिता</string>
+    <string name="theme_reset_done">मूल-श्रीराधाकृष्ण-अन्वेषक-अग्नि-वर्णयोजना पुनःस्थापिता</string>
 
     <string name="history">इतिवृत्तम्</string>
     <string name="no_history">अद्यापि किमपि इतिवृत्तं नास्ति।</string>
@@ -257,4 +257,42 @@
     <string name="vpn_site_rule">प्रति-जालपृष्ठ-नियमः</string>
     <string name="vpn_verify_ip">निर्गम-IP सत्यापयतु</string>
     <string name="vpn_check_now">अधुना परीक्षताम्</string>
+
+    <string name="launcher_app_name">श्रीराधाकृष्ण\nअन्वेषक-अग्निः</string>
+    <string name="general_section">सामान्यम्</string>
+    <string name="auto_close_tabs_label">निष्क्रियान् पटान् स्वतः पिदधातु</string>
+    <string name="desktop_experience_label">डेस्कटॉप्-पृष्ठानुभवः (वैश्विक-UA)</string>
+    <string name="home_wallpaper_mode_label">गृह-चित्र-प्रकारः</string>
+    <string name="wallpaper_sanctuary">श्रीराधाकृष्ण-धाम (मूलम्)</string>
+    <string name="wallpaper_minimal">सादा न्यूनतम-पृष्ठभूमिः</string>
+    <string name="wallpaper_custom">स्वकीयं चित्रम्</string>
+    <string name="private_screenshot_block">संवेदनशील-दृश्येषु स्क्रीनशॉट-निवारणम्</string>
+    <string name="email_masks_label">ईमेल-उपनाम-सहायकः (स्थानीयः)</string>
+    <string name="payment_autofill_label">शुल्क-स्वतःपूरण-सूचना</string>
+    <string name="agni_labs_title">श्रीराधाकृष्ण-अग्नि-प्रयोगशाला</string>
+    <string name="page_summaries_label">प्रायोगिक-पृष्ठ-सारांशः</string>
+    <string name="ai_controls_label">स्थानीय-AI-नियन्त्रणानि</string>
+    <string name="developer_settings_title">विकासक-विन्यासः</string>
+    <string name="dev_status_off">निष्क्रियम् (मूलं — सुरक्षितम्)</string>
+    <string name="dev_status_enabled">सक्रियम्</string>
+    <string name="dev_master_switch">विकासक-विन्यासं सक्रियं करोतु</string>
+    <string name="dev_master_desc">आन्तरिक-agni://-पृष्ठानि, यन्त्रस्थित-डेवटूल्स्, USB/Wi-Fi दोषनिवारणं च उद्घाटयतु।</string>
+    <string name="dev_allow_internal_urls">आन्तरिक-संकेतान् अनुमन्यते (agni:// व about:config)</string>
+    <string name="dev_allow_internal_urls_desc">agni://version, flags, config, support, networking, memory च उद्घाटयितुं अनुमतिः।</string>
+    <string name="dev_show_devtools">यन्त्रस्थित-श्रीराधाकृष्ण-डेवटूल्स्</string>
+    <string name="dev_show_devtools_desc">विकल्पसूच्यां उपकरणपट्टिकायां च श्रीराधाकृष्ण-डेवटूल्स् दर्शयतु।</string>
+    <string name="dev_internal_shortcuts">आन्तरिक-परीक्षण-पृष्ठानि</string>
+    <string name="srk_devtools_title">श्रीराधाकृष्ण-डेवटूल्स्</string>
+    <string name="passwords_label">कूटशब्दाः</string>
+    <string name="local_profile_backup">स्थानीय-परिचयः संरक्षणं च</string>
+    <string name="local_profile_backup_sub">ऑफ़लाइन-JSON निर्यात/आयात — कोऽपि क्लाउड-लेखा नास्ति</string>
+    <string name="quit_app">श्रीराधाकृष्ण-अन्वेषक-अग्निः समाप्यताम्</string>
+    <string name="site_info_title">जालपृष्ठ-सूचना</string>
+    <string name="site_connection_secure">सम्पर्कः सुरक्षितः (HTTPS / TLS)</string>
+    <string name="site_connection_not_secure">सम्पर्कः असुरक्षितः</string>
+    <string name="certificate_details">प्रमाणपत्र-विवरणम्</string>
+    <string name="certificate_unavailable">कोऽपि TLS प्रमाणपत्रं न लभ्यते</string>
+    <string name="site_permissions_summary">अनुमतयः वैश्विक-पृच्छा-नीतिम् अनुसरन्ति।</string>
+    <string name="clear_site_data">कुकीज् जालपृष्ठदत्तांशं च मार्जयतु</string>
+    <string name="ecosystem_strip_title">श्रीराधाकृष्ण-सॉफ्टवेयर-पारिस्थितिकी</string>
 </resources>

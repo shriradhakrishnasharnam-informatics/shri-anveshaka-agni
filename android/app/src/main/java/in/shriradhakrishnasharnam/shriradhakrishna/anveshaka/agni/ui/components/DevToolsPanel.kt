@@ -167,7 +167,7 @@ fun DevToolsPanel(
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    text = if (bridgeConnected) "Agni DevTools" else "Starting…",
+                    text = if (bridgeConnected) "Shriradhakrishna DevTools" else "Starting…",
                     color = DtCream,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold

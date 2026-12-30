@@ -408,7 +408,7 @@ class VpnPrivacyManager(private val context: Context) {
         val conn = (URL(urlStr).openConnection(proxy) as HttpURLConnection).apply {
             connectTimeout = 9_000
             readTimeout = 10_000
-            setRequestProperty("User-Agent", "ShriAnveshakaAgni")
+            setRequestProperty("User-Agent", "ShriradhakrishnaAnveshakaAgni")
         }
         return try {
             val code = conn.responseCode

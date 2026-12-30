@@ -25,6 +25,7 @@ on:
     paths:
       - "android/**"
       - "scripts/**"
+      - "tests/**"
       - ".github/workflows/android-build.yml"
 
 permissions:
@@ -42,23 +43,23 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref_override || github.ref }}
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.6.0"
 
@@ -79,14 +80,11 @@ jobs:
           echo "release_tag=v${RELEASE_VER}" >> "$GITHUB_OUTPUT"
           echo "Building Shriradhakrishna Anveshaka Agni v${RELEASE_VER} (GeckoView ${VER})"
 
-      - name: Fetch and trim Chrome DevTools Frontend + chobitsu (<35 MB)
-        run: bash android/scripts/fetch-devtools-assets.sh
+      - name: Run Shriradhakrishna DevTools page-bridge unit tests
+        run: node tests/test_page_bridge.mjs
 
-      - name: Update Agni Logo Everywhere
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends librsvg2-bin
-          python3 scripts/update_agni_logo.py
+      - name: Fetch and trim DevTools Frontend + chobitsu (<35 MB)
+        run: bash android/scripts/fetch-devtools-assets.sh
 
       - name: Decode release keystore if secrets are configured
         id: signing
@@ -102,6 +100,10 @@ jobs:
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
             echo "KEYSTORE_B64 secret not set — building unsigned/debug-signed fallback APK."
           fi
+
+      - name: Run Android JVM unit tests
+        working-directory: android
+        run: gradle --no-daemon testDebugUnitTest
 
       - name: Build Android APKs (arm64-v8a + universal)
         working-directory: android
@@ -151,7 +153,7 @@ jobs:
           echo "build_flavor=${SUFFIX}" >> "$GITHUB_OUTPUT"
 
       - name: Upload workflow APK artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ShriradhakrishnaAnveshakaAgni-${{ steps.meta.outputs.release_version }}
           path: ${{ steps.artifacts.outputs.out_dir }}/*
